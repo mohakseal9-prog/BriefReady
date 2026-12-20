@@ -3,7 +3,6 @@ import {Link} from 'react-router-dom';
 import {ArrowDown,ArrowUpRight,BriefcaseBusiness,CheckCircle2,Clock3,LayoutGrid,List,Search,TrendingUp} from 'lucide-react';
 import type {Brief} from '../api/types';
 import {useAuth} from '../auth/AuthContext';
-import {UserMenuDropdown} from '../components/UserMenuDropdown';
 import {NotificationSection} from '../components/NotificationSection';
 import {CSVExport} from '../components/CSVExport';
 import {Card} from '../components/ui/Card';
@@ -70,7 +69,7 @@ export function DashboardPage(){
      <Link to="/email" className="rounded-full border border-teal/40 px-3 py-2 text-[10px] font-semibold text-teal transition hover:bg-teal/10">Create from email</Link>
      <Link to="/segmentation" className="rounded-full border border-border px-3 py-2 text-[10px] font-semibold text-muted transition hover:border-teal hover:text-text">Client overview</Link>
     </div>
-    <UserMenuDropdown/><NotificationSection ownerUid={user?.uid}/>
+    <NotificationSection ownerUid={user?.uid}/>
    </div>
   </div>
   <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">{stats.map(({label,value,detail,icon:Icon},index)=><Card key={label} className="relative overflow-hidden p-4 sm:p-5"><div className={`absolute right-0 top-0 h-16 w-16 rounded-bl-full ${index%2===0?'bg-teal/5':'bg-blue/20'}`}/><div className="relative flex items-center justify-between gap-2"><span className="text-[9px] font-bold tracking-[.1em] text-muted">{label}</span><span className="grid h-8 w-8 place-items-center rounded-lg border border-border bg-navy text-teal"><Icon size={15}/></span></div><p className="relative mt-4 font-heading text-3xl font-semibold text-text">{String(value).padStart(2,'0')}</p><p className="relative mt-1 text-[9px] leading-4 text-muted">{detail}</p></Card>)}</div>
