@@ -1,4 +1,7 @@
 import {create} from 'zustand';
+import {createJSONStorage,persist} from 'zustand/middleware';
+import {briefs as initialBriefs} from '../api/mocks';
+import type {Brief} from '../api/types';
 export type ViewMode='comfortable'|'compact';
-interface UIState{viewMode:ViewMode;setViewMode:(mode:ViewMode)=>void}
-export const useUIStore=create<UIState>(set=>({viewMode:'comfortable',setViewMode:viewMode=>set({viewMode})}));
+interface UIState{viewMode:ViewMode;selectedRequestId:string|null;briefs:Brief[];setViewMode:(mode:ViewMode)=>void;setSelectedRequestId:(id:string|null)=>void;addBrief:(brief:Brief)=>void;updateBrief:(brief:Brief)=>void}
+export const useUIStore=create<UIState>()(persist((set)=>({viewMode:'comfortable',selectedRequestId:null,briefs:initialBriefs,setViewMode:viewMode=>set({viewMode}),setSelectedRequestId:id=>set({selectedRequestId:id}),addBrief:brief=>set(state=>({briefs:[brief,...state.briefs.filter(item=>item.id!==brief.id)]})),updateBrief:brief=>set(state=>({briefs:state.briefs.map(item=>item.id===brief.id?brief:item)}))}),{name:'briefready-workspace',storage:createJSONStorage(()=>localStorage),partialize:state=>({viewMode:state.viewMode,selectedRequestId:state.selectedRequestId,briefs:state.briefs})}));
