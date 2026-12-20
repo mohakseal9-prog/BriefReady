@@ -2,17 +2,19 @@ import {useEffect,useState} from 'react';
 import {useParams} from 'react-router-dom';
 import {CheckCircle2,MessageSquarePlus,Sparkles} from 'lucide-react';
 import {useRoomStore} from '../store/roomStore';
+import {useUIStore} from '../store/uiStore';
 
 export function ClientBriefPage(){
  const{id=''}=useParams();
  const room=useRoomStore(state=>state.rooms.find(item=>item.id===id));
+ const addBrief=useUIStore(state=>state.addBrief);
  const submitAnswers=useRoomStore(state=>state.submitAnswers);
  const addChangeRequest=useRoomStore(state=>state.addChangeRequest);
  const[answers,setAnswers]=useState<Record<string,string>>({});
  const[changeRequest,setChangeRequest]=useState('');
  const[saved,setSaved]=useState(false);
  const[requestSent,setRequestSent]=useState(false);
- useEffect(()=>{if(room)setAnswers(room.answers)},[room]);
+ useEffect(()=>{if(!room)return;setAnswers(room.answers);const request=room.parsed.request;addBrief({id:room.id,title:request.projectName,description:request.objective||'Client project brief',clientName:request.clientName,deadline:request.timeline||'To be confirmed',budget:request.budget||'To be confirmed',category:request.category,status:'Draft',createdAt:request.createdAt,ownerUid:room.ownerUid,role:'Client',originalEmail:request.originalEmail,clientEmail:request.clientEmail,missingInformation:room.parsed.missingInformation})},[room,addBrief]);
  if(!room)return <main className="grid min-h-screen place-items-center bg-surfaceLight p-6 text-center"><div><h1 className="font-heading text-2xl font-semibold text-navy">Project room not found</h1><p className="mt-2 text-sm text-muted">Return to Join as Client and enter the Room ID and access key again.</p></div></main>;
  const request=room.parsed.request;
  const submit=(event:React.FormEvent)=>{event.preventDefault();submitAnswers(room.id,answers);setSaved(true)};

@@ -2,8 +2,9 @@ import {useMutation} from '@tanstack/react-query';
 import type {ParsedResult} from '../api/types';
 import {generateQuestions} from '../api/questions';
 import {useRoomStore} from '../store/roomStore';
+import {useAuth} from '../auth/AuthContext';
 export interface ParseEmailInput{content:string;fileName?:string}
-async function parseEmail(input:ParseEmailInput):Promise<ParsedResult>{
+async function parseEmail(input:ParseEmailInput,ownerUid:string):Promise<ParsedResult>{
  // Local mock parser keeps this frontend usable until a backend endpoint is connected.
  await new Promise(resolve=>window.setTimeout(resolve,600));
  const name=input.content.match(/(?:regards|thanks|from)[,: ]+([A-Z][a-z]+)/i)?.[1]??'New client';
@@ -17,9 +18,9 @@ async function parseEmail(input:ParseEmailInput):Promise<ParsedResult>{
  const extractedData={'Client name':name,'Company':'New client','Project':request.projectName,'Objective':request.objective,'Budget':budget,'Timeline':timeline,...(pageTerms?.length?{'Pages / deliverables':[...new Set(pageTerms)].join(', ')}:{}),...(techTerms?.length?{'Technology':[...new Set(techTerms)].join(', ')}:{}),...(vagueTerms?.length?{'Vague terms':[...new Set(vagueTerms)].join(', ')}:{})};
  const parsed={request,extractedData,missingInformation,confidence:82};
  const questions=await generateQuestions(input.content,extractedData,missingInformation);
- const room=useRoomStore.getState().createRoom(parsed,questions);
+ const room=useRoomStore.getState().createRoom(parsed,questions,ownerUid);
  sessionStorage.setItem('briefready.roomId',room.id);
  sessionStorage.setItem('briefready.roomKey',room.key);
  return parsed;
 }
-export function useParseEmail(){return useMutation({mutationFn:parseEmail})}
+export function useParseEmail(){const{user}=useAuth();return useMutation({mutationFn:(input:ParseEmailInput)=>parseEmail(input,user?.uid||'guest')})}
