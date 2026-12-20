@@ -1,0 +1,6 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+:root{--navy:#0B1D3A;--blue:#1E3A5F;--teal:#00B4A6;--gold:#D4A843;--text:#0F172A;--muted:#64748B;--border:#E2E8F0;--surface:#FFFFFF;--surfaceLight:#F8FAFC;font-family:Inter,system-ui,sans-serif;color:var(--text);background:var(--surfaceLight);font-synthesis:none;text-rendering:optimizeLegibility}*{box-sizing:border-box}body{margin:0;min-width:320px;min-height:100vh;font-family:Inter,system-ui,sans-serif}button,input,textarea{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}::selection{background:#00B4A633}h1,h2,h3{font-family:'Space Grotesk',sans-serif;letter-spacing:-.035em}
+
+@media print{body{background:var(--surface)!important}.no-print{display:none!important}.page-area{max-width:none!important;padding:0!important}.brief-preview{box-shadow:none!important;border:0!important}.brief-preview .preview-top{display:none!important}}
