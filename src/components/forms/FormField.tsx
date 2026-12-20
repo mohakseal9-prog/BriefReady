@@ -1,2 +1,0 @@
-import type { ReactNode } from 'react';
-export function FormField({ label, htmlFor, hint, error, children }: { label: string; htmlFor: string; hint?: string; error?: string; children: ReactNode }) { return <div className="field"><label className="label" htmlFor={htmlFor}>{label}</label>{children}{hint && <div className="hint">{hint}</div>}{error && <div className="error" role="alert">{error}</div>}</div>; }

@@ -1,1 +1,0 @@
-export function ProgressBar({ value, label = 'Analysis progress' }: { value: number; label?: string }) { const n = Math.max(0, Math.min(100, value)); return <div className="progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={n}><span style={{ width: `${n}%` }}/></div>; }

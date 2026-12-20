@@ -1,3 +1,0 @@
-import type { ReactNode } from 'react';
-export interface Column<T> { key: string; header: string; render: (row: T) => ReactNode; }
-export function DataTable<T extends { id: string }>({ rows, columns, emptyMessage = 'No matching requests.' }: { rows: T[]; columns: Column<T>[]; emptyMessage?: string }) { return <div className="tablewrap"><table><thead><tr>{columns.map(c => <th key={c.key}>{c.header}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={row.id}>{columns.map(c => <td key={c.key}>{c.render(row)}</td>)}</tr>)}</tbody></table>{rows.length === 0 && <div className="empty">{emptyMessage}</div>}</div>; }
