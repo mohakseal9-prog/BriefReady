@@ -8,25 +8,33 @@ import {AnalysisProgressPage} from './pages/AnalysisProgressPage';
 import {SideBySideReviewPage} from './pages/SideBySideReviewPage';
 import {SegmentationReportPage} from './pages/SegmentationReportPage';
 import {BriefEditorPage} from './pages/BriefEditorPage';
-import {SettingsTeamPage} from './pages/SettingsTeamPage';
 import {ClarificationFormPage} from './pages/ClarificationFormPage';
+import {AuthProvider} from './auth/AuthContext';
+import {ProtectedRoute} from './auth/ProtectedRoute';
+import {SignInPage,SignUpPage,ForgotPasswordPage} from './pages/AuthPages';
+import {JoinPage} from './pages/JoinPage';
+import {ClientBriefPage} from './pages/ClientBriefPage';
+import {AccountPage} from './pages/AccountPage';
 
 function RoutedApp(){
  const location=useLocation();
  const clientPage=location.pathname.startsWith('/clarify/');
  return <>{!clientPage&&<Navbar/>}<Routes>
   <Route path="/" element={<HomePage/>}/>
-  <Route path="/email" element={<WorkflowPage><EmailInputPage/></WorkflowPage>}/>
-  <Route path="/analysis" element={<WorkflowPage><AnalysisProgressPage/></WorkflowPage>}/>
-  <Route path="/review" element={<WorkflowPage><SideBySideReviewPage/></WorkflowPage>}/>
-  <Route path="/brief" element={<BriefPage/>}/>
-  <Route path="/brief/editor" element={<WorkflowPage><BriefEditorPage/></WorkflowPage>}/>
-  <Route path="/dashboard" element={<DashboardPage/>}/>
-  <Route path="/segmentation" element={<WorkflowPage><SegmentationReportPage/></WorkflowPage>}/>
-  <Route path="/settings" element={<WorkflowPage><SettingsTeamPage/></WorkflowPage>}/>
+  <Route path="/signin" element={<SignInPage/>}/><Route path="/signup" element={<SignUpPage/>}/><Route path="/forgot-password" element={<ForgotPasswordPage/>}/>
+  <Route path="/join" element={<JoinPage/>}/><Route path="/client/brief/:id" element={<ClientBriefPage/>}/>
+  <Route path="/email" element={<ProtectedRoute><WorkflowPage><EmailInputPage/></WorkflowPage></ProtectedRoute>}/>
+  <Route path="/analysis" element={<ProtectedRoute><WorkflowPage><AnalysisProgressPage/></WorkflowPage></ProtectedRoute>}/>
+  <Route path="/review" element={<ProtectedRoute><WorkflowPage><SideBySideReviewPage/></WorkflowPage></ProtectedRoute>}/>
+  <Route path="/brief" element={<ProtectedRoute><BriefPage/></ProtectedRoute>}/>
+  <Route path="/brief/editor" element={<ProtectedRoute><WorkflowPage><BriefEditorPage/></WorkflowPage></ProtectedRoute>}/>
+  <Route path="/dashboard" element={<ProtectedRoute><DashboardPage/></ProtectedRoute>}/>
+  <Route path="/segmentation" element={<ProtectedRoute><WorkflowPage><SegmentationReportPage/></WorkflowPage></ProtectedRoute>}/>
+  <Route path="/settings" element={<Navigate to="/account" replace/>}/>
+  <Route path="/account" element={<ProtectedRoute><AccountPage/></ProtectedRoute>}/>
   <Route path="/clarify/:token" element={<ClarificationFormPage/>}/>
   <Route path="*" element={<Navigate to="/" replace/>}/>
  </Routes></>;
 }
 function WorkflowPage({children}:{children:React.ReactNode}){return <main className="workflow-page min-h-[calc(100vh-76px)] px-4 py-7 sm:px-7 sm:py-9">{children}</main>}
-export function App(){return <BrowserRouter><RoutedApp/></BrowserRouter>}
+export function App(){return <BrowserRouter><AuthProvider><RoutedApp/></AuthProvider></BrowserRouter>}
