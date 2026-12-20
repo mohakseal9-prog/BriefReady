@@ -1,0 +1,16 @@
+import {create} from 'zustand';
+import {createJSONStorage,persist} from 'zustand/middleware';
+import type {ParsedResult,Question} from '../api/types';
+
+export interface RoomChangeRequest{id:string;text:string;createdAt:string}
+export interface SessionRoom{id:string;key:string;parsed:ParsedResult;questions:Question[];answers:Record<string,string>;changeRequests:RoomChangeRequest[];updatedAt:string}
+interface RoomState{rooms:SessionRoom[];createRoom:(parsed:ParsedResult,questions:Question[])=>SessionRoom;getRoom:(id:string,key:string)=>SessionRoom|null;submitAnswers:(id:string,answers:Record<string,string>)=>void;addChangeRequest:(id:string,text:string)=>void}
+const notify=()=>{if(typeof window!=='undefined')queueMicrotask(()=>window.dispatchEvent(new Event('briefready:rooms-updated')))}
+const key=()=>{const bytes=new Uint8Array(6);crypto.getRandomValues(bytes);return Array.from(bytes,x=>x%36).map(x=>x.toString(36)).join('').slice(0,6).toUpperCase()}
+export const useRoomStore=create<RoomState>()(persist((set,get)=>({
+ rooms:[],
+ createRoom:(parsed,questions)=>{const room={id:parsed.request.id,key:key(),parsed,questions,answers:{},changeRequests:[],updatedAt:new Date().toISOString()};set(state=>({rooms:[room,...state.rooms.filter(item=>item.id!==room.id)]}));notify();return room},
+ getRoom:(id,roomKey)=>get().rooms.find(room=>room.id===id&&room.key===roomKey.toUpperCase())||null,
+ submitAnswers:(id,answers)=>{set(state=>({rooms:state.rooms.map(room=>room.id===id?{...room,answers,updatedAt:new Date().toISOString()}:room)}));notify()},
+ addChangeRequest:(id,text)=>{set(state=>({rooms:state.rooms.map(room=>room.id===id?{...room,changeRequests:[{id:`REQ-${Date.now()}`,text:text.trim(),createdAt:new Date().toISOString()},...room.changeRequests],updatedAt:new Date().toISOString()}:room)}));notify()}
+}),{name:'briefready-rooms',storage:createJSONStorage(()=>localStorage),partialize:state=>({rooms:state.rooms})}));
