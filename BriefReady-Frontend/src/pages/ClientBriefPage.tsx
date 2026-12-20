@@ -14,7 +14,7 @@ export function ClientBriefPage(){
  const[changeRequest,setChangeRequest]=useState('');
  const[saved,setSaved]=useState(false);
  const[requestSent,setRequestSent]=useState(false);
- useEffect(()=>{if(!room)return;setAnswers(room.answers);const request=room.parsed.request;addBrief({id:room.id,title:request.projectName,description:request.objective||'Client project brief',clientName:request.clientName,deadline:request.timeline||'To be confirmed',budget:request.budget||'To be confirmed',category:request.category,status:'Draft',createdAt:request.createdAt,ownerUid:room.ownerUid,role:'Client',originalEmail:request.originalEmail,clientEmail:request.clientEmail,missingInformation:room.parsed.missingInformation})},[room,addBrief]);
+ useEffect(()=>{if(!room)return;setAnswers(room.answers);const request=room.parsed.request;addBrief({id:`${room.id}-CLIENT`,title:request.projectName,description:request.objective||'Client project brief',clientName:request.clientName,deadline:request.timeline||'To be confirmed',budget:request.budget||'To be confirmed',category:request.category,status:'Draft',createdAt:request.createdAt,ownerUid:room.ownerUid,role:'Client',originalEmail:request.originalEmail,clientEmail:request.clientEmail,missingInformation:room.parsed.missingInformation})},[room,addBrief]);
  if(!room)return <main className="grid min-h-screen place-items-center bg-surfaceLight p-6 text-center"><div><h1 className="font-heading text-2xl font-semibold text-navy">Project room not found</h1><p className="mt-2 text-sm text-muted">Return to Join as Client and enter the Room ID and access key again.</p></div></main>;
  const request=room.parsed.request;
  const submit=(event:React.FormEvent)=>{event.preventDefault();submitAnswers(room.id,answers);setSaved(true)};

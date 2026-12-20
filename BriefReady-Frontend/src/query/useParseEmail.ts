@@ -3,6 +3,7 @@ import type {ParsedResult} from '../api/types';
 import {generateQuestions} from '../api/questions';
 import {useRoomStore} from '../store/roomStore';
 import {useAuth} from '../auth/AuthContext';
+import {useUIStore} from '../store/uiStore';
 export interface ParseEmailInput{content:string;fileName?:string}
 async function parseEmail(input:ParseEmailInput,ownerUid:string):Promise<ParsedResult>{
  // Local mock parser keeps this frontend usable until a backend endpoint is connected.
@@ -19,6 +20,22 @@ async function parseEmail(input:ParseEmailInput,ownerUid:string):Promise<ParsedR
  const parsed={request,extractedData,missingInformation,confidence:82};
  const questions=await generateQuestions(input.content,extractedData,missingInformation);
  const room=useRoomStore.getState().createRoom(parsed,questions,ownerUid);
+ useUIStore.getState().addBrief({
+  id:request.id,
+  title:request.projectName,
+  description:request.objective||'Parsed from a client email',
+  clientName:request.clientName,
+  deadline:request.timeline||'To be confirmed',
+  budget:request.budget||'To be confirmed',
+  category:request.category,
+  status:'Draft',
+  createdAt:request.createdAt,
+  ownerUid,
+  role:'Freelancer',
+  originalEmail:request.originalEmail,
+  clientEmail:request.clientEmail,
+  missingInformation
+ });
  sessionStorage.setItem('briefready.roomId',room.id);
  sessionStorage.setItem('briefready.roomKey',room.key);
  return parsed;
