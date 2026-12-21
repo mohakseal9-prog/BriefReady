@@ -57,8 +57,9 @@ Configure `BRIEFREADY_FROM_EMAIL` and `CLIENT_APP_URL` for the deployed Function
 
 - `POST /api/parseEmail` returns a normalized analysis with `parserSource` set to `huggingface` or `fallback`.
 - The review and client room use the same parsed questions. Authenticated room records are stored in Firestore, with access keys stored as hashes.
+- Client answers update the matching brief fields, remove answered questions, and create a freelancer notification. The dashboard can retrieve those changes across devices. Freelancer-only room/brief writes check the account role on the server.
 - Resend invitations are attempted only after a signed-in freelancer saves a room and the analysis includes questions and a client email address found in the original email. The API response includes `clientNotified` so the UI can distinguish email delivery from manual sharing.
-- Client answers are currently stored in the client browser's local state. Saving client answers back to the freelancer's separate device is not yet implemented.
+- Client answers and change requests are written to the room in Firestore after the client submits a valid room access key. The freelancer dashboard refreshes remote room activity every 15 seconds. Email alerts are optional and require Resend configuration.
 
 ## Implementation map
 

@@ -11,6 +11,7 @@ import {Card} from '../components/ui/Card';
 import {Input} from '../components/ui/Input';
 import {useUIStore} from '../store/uiStore';
 import {useRoomStore} from '../store/roomStore';
+import type {SessionRoom} from '../store/roomStore';
 import {apiFetch} from '../api/client';
 
 function localContext(){
@@ -53,6 +54,14 @@ export function DashboardPage(){
   window.addEventListener('briefready:rooms-updated',sync);
   return()=>{window.clearInterval(timer);window.removeEventListener('storage',storage);window.removeEventListener('briefready:briefs-updated',sync);window.removeEventListener('briefready:rooms-updated',sync)};
  },[]);
+
+ useEffect(()=>{
+  if(!user)return;
+  let active=true;
+  const refresh=async()=>{try{const token=await user.getIdToken();const remoteRooms=await apiFetch<SessionRoom[]>('/rooms',{},token);if(active)remoteRooms.forEach(room=>{useRoomStore.getState().hydrateRoom(room);const request=room.parsed?.request;if(!request)return;const current=useUIStore.getState().briefs.find(brief=>brief.id===room.id);const next={id:room.id,title:request.projectName,description:request.objective||'Parsed from a client email',clientName:request.clientName,deadline:request.timeline||'To be confirmed',budget:request.budget||'To be confirmed',category:request.category,targetAudience:request.targetAudience,status:current?.status||'Draft' as Brief['status'],createdAt:request.createdAt,ownerUid:user.uid,role:'Freelancer' as const,originalEmail:request.originalEmail,clientEmail:request.clientEmail,missingInformation:room.parsed.missingInformation,requirements:request.requirements};if(!current||current.title!==next.title||current.description!==next.description||current.clientName!==next.clientName||current.deadline!==next.deadline||current.budget!==next.budget||current.targetAudience!==next.targetAudience||JSON.stringify(current.missingInformation)!==JSON.stringify(next.missingInformation)||JSON.stringify(current.requirements)!==JSON.stringify(next.requirements))useUIStore.getState().addBrief(next)})}catch{/* Offline or expired sessions leave the locally cached workspace available. */}};
+  void refresh();const timer=window.setInterval(()=>void refresh(),15000);
+  return()=>{active=false;window.clearInterval(timer)};
+ },[user]);
 
  const items=useMemo(()=>allBriefs.filter(brief=>brief.ownerUid===user?.uid),[allBriefs,user?.uid]);
  const visible=useMemo(()=>items.filter(brief=>(roleFilter==='All'||brief.role===roleFilter)&&`${brief.title} ${brief.clientName} ${brief.category}`.toLowerCase().includes(search.toLowerCase())),[items,roleFilter,search]);

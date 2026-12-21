@@ -65,7 +65,9 @@ Firebase Authentication email/password sign-in must be enabled in the Firebase c
 3. The backend validates and normalizes the model JSON. If the token, provider, request, or model response fails validation, the deterministic backend parser handles the email. If the API is unreachable, a browser-side fallback keeps local parsing available.
 4. The review screen shows extracted data, missing fields, and follow-up questions.
 5. When the freelancer is signed in, the room is saved to Firestore. The client enters the room ID and access key at `/join` and sees the brief and questions.
-6. If Resend is configured, the backend emails the client the questions and room access details. Otherwise, the freelancer shares the credentials manually.
+6. Client accounts can open shared rooms and answer the follow-up questions, but cannot open freelancer brief creation, editing, dashboard, or segmentation routes. The API enforces the freelancer role for brief and room management too.
+7. Client answers fill in the corresponding missing brief fields, remove answered questions, and save the updated brief and activity to Firestore. The freelancer dashboard refreshes those updates; if Resend is configured, the freelancer also receives an email.
+8. If Resend is configured, the backend emails the client the questions and room access details. Otherwise, the freelancer shares the credentials manually.
 
 For the exact API request, output format, setup details, and current limitations, see [`functions/README.md`](functions/README.md).
 

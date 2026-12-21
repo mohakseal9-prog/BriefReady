@@ -22,13 +22,13 @@ async function parseEmail(input:ParseEmailInput,ownerUid:string,user:User|null):
  if(user){
   try{
    const token=await user.getIdToken();
-   const result=await apiFetch<{ok:boolean;clientNotified?:boolean}>('/rooms',{method:'POST',body:JSON.stringify({id:room.id,key:room.key,parsed,questions:parsed.questions})},token);
-   useRoomStore.getState().markRoomRemoteSaved(room.id,result.clientNotified===true);
+   const result=await apiFetch<{ok:boolean;clientNotified?:boolean;nestedPath?:string}>('/rooms',{method:'POST',body:JSON.stringify({id:room.id,key:room.key,parsed,questions:parsed.questions})},token);
+   useRoomStore.getState().markRoomRemoteSaved(room.id,result.clientNotified===true,result.nestedPath);
   }catch{
    // The brief remains available locally; the review page shows that the room is not shareable yet.
   }
  }
- useUIStore.getState().addBrief({id:parsed.request.id,title:parsed.request.projectName,description:parsed.request.objective||'Parsed from a client email',clientName:parsed.request.clientName,deadline:parsed.request.timeline||'To be confirmed',budget:parsed.request.budget||'To be confirmed',category:parsed.request.category,status:'Draft',createdAt:parsed.request.createdAt,ownerUid,role:'Freelancer',originalEmail:parsed.request.originalEmail,clientEmail:parsed.request.clientEmail,missingInformation:parsed.missingInformation});
+ useUIStore.getState().addBrief({id:parsed.request.id,title:parsed.request.projectName,description:parsed.request.objective||'Parsed from a client email',clientName:parsed.request.clientName,deadline:parsed.request.timeline||'To be confirmed',budget:parsed.request.budget||'To be confirmed',category:parsed.request.category,status:'Draft',createdAt:parsed.request.createdAt,ownerUid,role:'Freelancer',originalEmail:parsed.request.originalEmail,clientEmail:parsed.request.clientEmail,targetAudience:parsed.request.targetAudience,missingInformation:parsed.missingInformation});
  sessionStorage.setItem('briefready.roomId',room.id);
  sessionStorage.setItem('briefready.roomKey',room.key);
  return parsed;
