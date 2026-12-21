@@ -1,5 +1,5 @@
 export interface User{id:string;name:string;email:string;initials:string;avatarInitials:string;role:'Client'|'Freelancer'}
-export interface Brief{id:string;title:string;description:string;clientName:string;deadline:string;budget:string;category:string;status:'Draft'|'In progress'|'Review'|'Complete';createdAt:string;ownerUid?:string;role?:'Freelancer'|'Client';originalEmail?:string;clientEmail?:string;missingInformation?:string[]}
+export interface Brief{id:string;title:string;description:string;clientName:string;deadline:string;budget:string;category:string;status:'Draft'|'In progress'|'Review'|'Complete';createdAt:string;ownerUid?:string;role?:'Freelancer'|'Client';originalEmail?:string;clientEmail?:string;missingInformation?:string[];requirements?:string[]}
 export interface Notification{id:string;title:string;description:string;time:string;kind:'brief'|'payment'|'message'}
 export interface CsvExportRequest{briefs:Brief[];filename?:string}
 export type RequestStatus='Confirmed'|'Unclear'|'Missing'|'Complete'|'Pending';
