@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {useParams} from 'react-router-dom';
-import {Bell,CheckCircle2,MessageSquarePlus,Sparkles} from 'lucide-react';
+import {CheckCircle2,MessageSquarePlus,Sparkles} from 'lucide-react';
 import {useRoomStore} from '../store/roomStore';
 import {useUIStore} from '../store/uiStore';
 
@@ -22,7 +22,6 @@ export function ClientBriefPage(){
  return <main className="min-h-screen bg-surfaceLight px-5 py-8 sm:py-12">
   <div className="mx-auto max-w-4xl">
    <header className="mb-7 flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-navy text-teal"><Sparkles size={19}/></span><div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-teal">CLIENT PROJECT ROOM</p><p className="mt-1 text-xs text-muted">{room.id} · secured session</p></div></header>
-   {room.clientNotifications?.length>0&&<section role="status" aria-label="Project notifications" className="mb-5 rounded-2xl border border-teal/30 bg-teal/5 p-5"><div className="flex items-start gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-teal/10 text-teal"><Bell size={17}/></span><div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-teal">Freelancer update</p><p className="mt-1 text-sm font-semibold text-navy">{room.clientNotifications[0].text}</p><time className="mt-1 block text-[10px] text-muted">{new Date(room.clientNotifications[0].createdAt).toLocaleString()}</time></div></div></section>}
    <section className="rounded-2xl border border-border bg-surface p-6 shadow-card sm:p-8">
     <p className="text-[10px] font-bold uppercase tracking-[.14em] text-teal">PROJECT BRIEF</p>
     <h1 className="mt-2 font-heading text-3xl font-semibold text-navy">{request.projectName}</h1>
