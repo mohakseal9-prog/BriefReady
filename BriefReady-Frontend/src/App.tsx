@@ -18,7 +18,7 @@ import {AccountPage} from './pages/AccountPage';
 
 function RoutedApp(){
  const location=useLocation();
- const clientPage=location.pathname.startsWith('/clarify/')||location.pathname.startsWith('/client/brief/');
+ const clientPage=location.pathname.startsWith('/clarify/');
  return <>{!clientPage&&<Navbar/>}<Routes>
   <Route path="/" element={<HomePage/>}/>
   <Route path="/signin" element={<SignInPage/>}/><Route path="/signup" element={<SignUpPage/>}/><Route path="/forgot-password" element={<ForgotPasswordPage/>}/>
