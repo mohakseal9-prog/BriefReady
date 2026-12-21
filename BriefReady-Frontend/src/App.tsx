@@ -28,6 +28,7 @@ function RoutedApp(){
   <Route path="/review" element={<WorkflowPage><SideBySideReviewPage/></WorkflowPage>}/>
   <Route path="/brief" element={<ProtectedRoute><BriefPage/></ProtectedRoute>}/>
   <Route path="/brief/editor" element={<WorkflowPage><BriefEditorPage/></WorkflowPage>}/>
+  <Route path="/brief/editor/:id" element={<WorkflowPage><BriefEditorPage/></WorkflowPage>}/>
   <Route path="/dashboard" element={<ProtectedRoute><DashboardPage/></ProtectedRoute>}/>
   <Route path="/segmentation" element={<ProtectedRoute><WorkflowPage><SegmentationReportPage/></WorkflowPage></ProtectedRoute>}/>
   <Route path="/settings" element={<Navigate to="/account" replace/>}/>
