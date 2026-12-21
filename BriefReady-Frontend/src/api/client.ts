@@ -1,0 +1,2 @@
+export class ApiError extends Error{constructor(public code:string,message:string){super(message)}}
+export async function apiFetch<T>(path:string,init:RequestInit={},token?:string):Promise<T>{const response=await fetch(`${import.meta.env.VITE_API_BASE_URL||''}/api${path}`,{...init,headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{}),...init.headers}});const body=await response.json().catch(()=>({}));if(!response.ok)throw new ApiError(body?.error?.code||'NETWORK_ERROR',body?.error?.message||'Unable to reach BriefReady.');return body as T}

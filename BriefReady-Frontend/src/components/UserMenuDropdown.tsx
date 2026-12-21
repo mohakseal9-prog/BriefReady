@@ -1,2 +1,23 @@
-import {useState} from 'react';import {useNavigate} from 'react-router-dom';import * as DropdownMenu from '@radix-ui/react-dropdown-menu';import * as Dialog from '@radix-ui/react-dialog';import {ChevronDown,LogOut,Settings,UserRound,X} from 'lucide-react';import {users} from '../api/mocks';import {Button} from './ui/Button';
-export function UserMenuDropdown(){const[settingsOpen,setSettingsOpen]=useState(false);const navigate=useNavigate();const user=users[0];return <><DropdownMenu.Root><DropdownMenu.Trigger asChild><button type="button" aria-label="Open user menu" className="flex items-center gap-2 rounded-full border border-border bg-surface px-2 py-1.5 text-text transition hover:border-teal/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"><span className="grid h-7 w-7 place-items-center rounded-full bg-blue text-[10px] font-bold text-text">{user.initials}</span><span className="hidden text-xs font-medium sm:block">{user.name}</span><ChevronDown size={13} className="text-muted"/></button></DropdownMenu.Trigger><DropdownMenu.Portal><DropdownMenu.Content align="end" sideOffset={8} className="z-50 min-w-44 rounded-xl border border-border bg-surface p-1.5 shadow-2xl"><DropdownMenu.Item onSelect={()=>setSettingsOpen(true)} className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-xs text-text outline-none hover:bg-surfaceLight focus:bg-surfaceLight"><Settings size={14} className="text-muted"/>Settings</DropdownMenu.Item><DropdownMenu.Separator className="my-1 h-px bg-border"/><DropdownMenu.Item onSelect={()=>navigate('/')} className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-xs text-text outline-none hover:bg-surfaceLight focus:bg-surfaceLight"><LogOut size={14} className="text-muted"/>Sign out</DropdownMenu.Item></DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root><Dialog.Root open={settingsOpen} onOpenChange={setSettingsOpen}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-navy/80 backdrop-blur-sm"/><Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(400px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-surface p-6 shadow-2xl"><div className="flex items-start justify-between"><div><Dialog.Title className="font-heading text-lg font-semibold text-text">Workspace settings</Dialog.Title><Dialog.Description className="mt-1 text-xs text-muted">Your account is ready for this demo workspace.</Dialog.Description></div><Dialog.Close asChild><button type="button" aria-label="Close settings" className="rounded-lg p-1.5 text-muted hover:bg-surfaceLight"><X size={16}/></button></Dialog.Close></div><div className="mt-5 flex items-center gap-3 rounded-lg border border-border bg-navy/60 p-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-blue text-xs font-bold">{user.initials}</span><span><b className="block text-xs">{user.name}</b><small className="mt-1 block text-[10px] text-muted">{user.email}</small></span><UserRound size={16} className="ml-auto text-muted"/></div><Button className="mt-5 w-full" onClick={()=>setSettingsOpen(false)}>Done</Button></Dialog.Content></Dialog.Portal></Dialog.Root></>}
+import {useNavigate} from 'react-router-dom';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import {ChevronDown,LogOut} from 'lucide-react';
+import {useAuth} from '../auth/AuthContext';
+
+export function UserMenuDropdown(){
+ const navigate=useNavigate();
+ const{user,signOut}=useAuth();
+ const name=user?.displayName||user?.email||'Account';
+ const initials=name.split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase();
+ return <div className="flex items-center gap-1">
+  <button type="button" onClick={()=>navigate('/account')} aria-label="Open account settings" className="flex items-center gap-2 rounded-full border border-border bg-surface px-2 py-1.5 text-text">
+   <span className="grid h-7 w-7 place-items-center rounded-full bg-blue text-[10px] font-bold">{initials}</span>
+   <span className="hidden text-xs font-medium sm:block">{name}</span>
+  </button>
+  <DropdownMenu.Root>
+   <DropdownMenu.Trigger asChild><button type="button" aria-label="Open account menu" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-surface text-text"><ChevronDown size={13}/></button></DropdownMenu.Trigger>
+   <DropdownMenu.Portal><DropdownMenu.Content align="end" sideOffset={8} className="z-50 min-w-44 rounded-xl border border-border bg-surface p-1.5 shadow-2xl">
+    <DropdownMenu.Item onSelect={()=>signOut().then(()=>navigate('/'))} className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-xs text-text"><LogOut size={14}/>Sign out</DropdownMenu.Item>
+   </DropdownMenu.Content></DropdownMenu.Portal>
+  </DropdownMenu.Root>
+ </div>;
+}
