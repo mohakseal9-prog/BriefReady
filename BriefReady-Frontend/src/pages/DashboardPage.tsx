@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useState} from 'react';
+import {useNavigate} from 'react-router-dom';
 import {ArrowDown,ArrowUpRight,BriefcaseBusiness,CheckCircle2,Clock3,LayoutGrid,List,Search,TrendingUp} from 'lucide-react';
 import type {Brief} from '../api/types';
 import {useAuth} from '../auth/AuthContext';
@@ -25,6 +26,7 @@ function greeting(timeZone:string){
 }
 
 export function DashboardPage(){
+ const navigate=useNavigate();
  const allBriefs=useUIStore(state=>state.briefs);
  const{user}=useAuth();
  const[view,setView]=useState<'cards'|'list'>('cards');
@@ -46,6 +48,14 @@ export function DashboardPage(){
  const items=useMemo(()=>allBriefs.filter(brief=>brief.ownerUid===user?.uid),[allBriefs,user?.uid]);
  const visible=useMemo(()=>items.filter(brief=>(roleFilter==='All'||brief.role===roleFilter)&&`${brief.title} ${brief.clientName} ${brief.category}`.toLowerCase().includes(search.toLowerCase())),[items,roleFilter,search]);
  const name=user?.displayName?.trim()||user?.email?.split('@')[0]||'there';
+ const openProject=(brief:Brief)=>{
+  if(brief.role==='Client'){
+   const roomId=brief.id.endsWith('-CLIENT')?brief.id.slice(0,-'-CLIENT'.length):brief.id;
+   navigate(`/client/brief/${encodeURIComponent(roomId)}`);
+   return;
+  }
+  navigate(`/brief/editor/${encodeURIComponent(brief.id)}`);
+ };
  const freelancerCount=items.filter(item=>item.role==='Freelancer').length;
  const clientCount=items.filter(item=>item.role==='Client').length;
  const freelancerCompleted=items.filter(item=>item.role==='Freelancer'&&item.status==='Complete').length;
@@ -86,7 +96,7 @@ export function DashboardPage(){
      <CSVExport briefs={visible}/>
     </div>
    </div>
-   {view==='cards'?<div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">{visible.map(brief=><MiniBriefCard key={brief.id} brief={brief}/>)}</div>:<div className="divide-y divide-border">{visible.map(brief=><div key={brief.id} className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5"><span className="grid h-9 w-9 place-items-center rounded-lg bg-blue/25 text-teal"><BriefcaseBusiness size={15}/></span><div className="min-w-40 flex-1"><p className="text-xs font-semibold text-text">{brief.title}</p><p className="mt-1 text-[10px] text-muted">{brief.clientName} · {brief.category}</p></div><span className="text-[10px] text-muted">{brief.deadline}</span><span className="rounded-full bg-blue/30 px-2.5 py-1 text-[9px] font-semibold text-text">{brief.role||'Freelancer'}</span><span className="rounded-full bg-teal/10 px-2.5 py-1 text-[9px] font-semibold text-teal">{brief.status}</span></div>)}</div>}
+   {view==='cards'?<div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">{visible.map(brief=><MiniBriefCard key={brief.id} brief={brief} onClick={()=>openProject(brief)}/>)}</div>:<div className="divide-y divide-border">{visible.map(brief=><button key={brief.id} type="button" onClick={()=>openProject(brief)} className="flex w-full flex-wrap items-center gap-3 px-4 py-4 text-left transition hover:bg-surfaceLight sm:px-5"><span className="grid h-9 w-9 place-items-center rounded-lg bg-blue/25 text-teal"><BriefcaseBusiness size={15}/></span><div className="min-w-40 flex-1"><p className="text-xs font-semibold text-text">{brief.title}</p><p className="mt-1 text-[10px] text-muted">{brief.clientName} · {brief.category}</p></div><span className="text-[10px] text-muted">{brief.deadline}</span><span className="rounded-full bg-blue/30 px-2.5 py-1 text-[9px] font-semibold text-text">{brief.role||'Freelancer'}</span><span className="rounded-full bg-teal/10 px-2.5 py-1 text-[9px] font-semibold text-teal">{brief.status}</span></button>)}</div>}
    {visible.length===0&&<p className="px-5 py-10 text-center text-xs text-muted">{roleFilter==='All'?'No briefs are in this account yet.':`No ${roleFilter} requests match this view.`}</p>}
    <div className="flex items-center justify-between border-t border-border bg-surfaceLight px-5 py-3"><span className="text-[9px] uppercase tracking-[.1em] text-muted">Showing {visible.length} of {items.length}</span><button type="button" onClick={()=>window.location.assign('/brief')} className="inline-flex items-center gap-1 text-[10px] font-semibold text-teal hover:text-text">View all briefs <ArrowUpRight size={13}/></button></div>
   </Card>
@@ -94,12 +104,12 @@ export function DashboardPage(){
  </main>;
 }
 
-function MiniBriefCard({brief}:{brief:Brief}){
- return <article className="group rounded-xl border border-border bg-surfaceLight p-4 transition hover:border-teal/30">
+function MiniBriefCard({brief,onClick}:{brief:Brief;onClick():void}){
+ return <button type="button" onClick={onClick} className="group w-full rounded-xl border border-border bg-surfaceLight p-4 text-left transition hover:border-teal/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
   <div className="flex items-center justify-between gap-3"><span className="text-[9px] font-semibold uppercase tracking-[.1em] text-muted">{brief.category}</span><span className="rounded-full bg-blue/40 px-2 py-1 text-[9px] text-text">{brief.status}</span></div>
   <h3 className="mt-3 font-heading text-sm font-semibold text-text">{brief.title}</h3><p className="mt-1 text-[10px] text-muted">{brief.clientName}</p>
   <div className="mt-3 flex items-center justify-between border-t border-border/70 pt-3 text-[9px] text-muted"><span className="flex items-center gap-1"><Clock3 size={11}/>Due {brief.deadline}</span><span className="rounded-full bg-teal/10 px-2 py-1 text-teal">{brief.role||'Freelancer'}</span><ArrowDown size={12} className="rotate-[-45deg] text-teal transition group-hover:text-gold"/></div>
- </article>;
+ </button>;
 }
 
 function RoleSummary({label,requested,completed,active,onClick}:{label:'Freelancer'|'Client';requested:number;completed:number;active:boolean;onClick():void}){
