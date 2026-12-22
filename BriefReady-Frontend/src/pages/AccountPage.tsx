@@ -8,7 +8,7 @@ import {useRoomStore} from '../store/roomStore';
 export function AccountPage(){
  const navigate=useNavigate();
  const{user,deleteAccount}=useAuth();
- const[profile,setProfile]=useState({name:user?.displayName||'',email:user?.email||'',role:'Freelancer',timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'});
+ const[profile,setProfile]=useState({name:user?.displayName||'',email:user?.email||'',timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'});
  const[notice,setNotice]=useState('');
  const[deleteError,setDeleteError]=useState('');
  useEffect(()=>{const saved=localStorage.getItem('briefready-account');if(saved){try{setProfile(JSON.parse(saved))}catch{}}},[]);
@@ -36,7 +36,6 @@ export function AccountPage(){
     <div className="grid gap-4 sm:grid-cols-2">
      <label className="block text-xs font-semibold text-navy">Name<input value={profile.name} onChange={e=>setProfile({...profile,name:e.target.value})} className="mt-1 w-full rounded-lg border border-border bg-surfaceLight px-3 py-3 text-sm"/></label>
      <label className="block text-xs font-semibold text-navy">Email<input value={profile.email} disabled className="mt-1 w-full rounded-lg border border-border bg-surfaceLight px-3 py-3 text-sm opacity-70"/></label>
-     <label className="block text-xs font-semibold text-navy">Role<select value={profile.role} onChange={e=>setProfile({...profile,role:e.target.value})} className="mt-1 w-full rounded-lg border border-border bg-surfaceLight px-3 py-3 text-sm"><option>Freelancer</option><option>Agency</option></select></label>
      <label className="block text-xs font-semibold text-navy">Timezone<input value={profile.timezone} onChange={e=>setProfile({...profile,timezone:e.target.value})} className="mt-1 w-full rounded-lg border border-border bg-surfaceLight px-3 py-3 text-sm"/></label>
     </div>
     <div className="mt-6 flex items-center gap-3 border-t border-border pt-5"><button onClick={save} className="rounded-lg bg-teal px-5 py-3 text-xs font-bold text-navy">Save changes</button>{notice&&<span role="status" className="text-xs text-teal">{notice}</span>}</div>
