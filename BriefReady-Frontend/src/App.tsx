@@ -26,11 +26,11 @@ function RoutedApp(){
   <Route path="/email" element={<WorkflowPage><EmailInputPage/></WorkflowPage>}/>
   <Route path="/analysis" element={<WorkflowPage><AnalysisProgressPage/></WorkflowPage>}/>
   <Route path="/review" element={<WorkflowPage><SideBySideReviewPage/></WorkflowPage>}/>
-  <Route path="/brief" element={<ProtectedRoute roles={['Freelancer','Agency','Admin']}><BriefPage/></ProtectedRoute>}/>
+  <Route path="/brief" element={<ProtectedRoute><BriefPage/></ProtectedRoute>}/>
   <Route path="/brief/editor" element={<WorkflowPage><BriefEditorPage/></WorkflowPage>}/>
   <Route path="/brief/editor/:id" element={<WorkflowPage><BriefEditorPage/></WorkflowPage>}/>
   <Route path="/dashboard" element={<DashboardPage/>}/>
-  <Route path="/segmentation" element={<ProtectedRoute roles={['Freelancer','Agency','Admin']}><WorkflowPage><SegmentationReportPage/></WorkflowPage></ProtectedRoute>}/>
+  <Route path="/segmentation" element={<ProtectedRoute><WorkflowPage><SegmentationReportPage/></WorkflowPage></ProtectedRoute>}/>
   <Route path="/settings" element={<Navigate to="/account" replace/>}/>
   <Route path="/account" element={<ProtectedRoute><AccountPage/></ProtectedRoute>}/>
   <Route path="/clarify/:token" element={<ClarificationFormPage/>}/>

@@ -4,9 +4,7 @@ import {generateQuestions} from '../ai/questions';
 import {useRoomStore} from '../store/roomStore';
 import {useAuth} from '../auth/AuthContext';
 import {useUIStore} from '../store/uiStore';
-
 export interface ParseEmailInput{content:string;fileName?:string}
-
 async function parseEmail(input:ParseEmailInput,ownerUid:string):Promise<ParsedResult>{
  // Local mock parser keeps this frontend usable until a backend endpoint is connected.
  await new Promise(resolve=>window.setTimeout(resolve,600));
@@ -21,8 +19,9 @@ async function parseEmail(input:ParseEmailInput,ownerUid:string):Promise<ParsedR
  const extractedData={'Client name':name,'Company':'New client','Project':request.projectName,'Objective':request.objective,'Budget':budget,'Timeline':timeline,...(pageTerms?.length?{'Pages / deliverables':[...new Set(pageTerms)].join(', ')}:{}),...(techTerms?.length?{'Technology':[...new Set(techTerms)].join(', ')}:{}),...(vagueTerms?.length?{'Vague terms':[...new Set(vagueTerms)].join(', ')}:{})};
  const questionResult=await generateQuestions(input.content,extractedData,missingInformation);
  const missingInformationFromApi=questionResult.missing.map(item=>item.field);
- const parsed={request:{...request,missingInformation:missingInformationFromApi},extractedData,missingInformation:missingInformationFromApi,confidence:82,questions:questionResult.questions,parserSource:'fallback' as const};
- const room=useRoomStore.getState().createRoom(parsed,parsed.questions,ownerUid);
+ const parsed={request:{...request,missingInformation:missingInformationFromApi},extractedData,missingInformation:missingInformationFromApi,confidence:82};
+ const questions=questionResult.questions;
+ const room=useRoomStore.getState().createRoom(parsed,questions,ownerUid);
  useUIStore.getState().addBrief({
   id:request.id,
   title:request.projectName,

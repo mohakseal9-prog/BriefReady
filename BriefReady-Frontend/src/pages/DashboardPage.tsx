@@ -45,8 +45,8 @@ export function DashboardPage(){
   return()=>{window.clearInterval(timer);window.removeEventListener('storage',storage);window.removeEventListener('briefready:briefs-updated',sync);window.removeEventListener('briefready:rooms-updated',sync)};
  },[]);
 
- const items=useMemo(()=>allBriefs.filter(brief=>brief.ownerUid===user?.uid||(!user&&brief.ownerUid==='guest')),[allBriefs,user?.uid]);
- const visible=useMemo(()=>items.filter(brief=>(roleFilter==='All'||(brief.role||'Freelancer')===roleFilter)&&`${brief.title} ${brief.clientName} ${brief.category}`.toLowerCase().includes(search.toLowerCase())),[items,roleFilter,search]);
+ const items=useMemo(()=>allBriefs.filter(brief=>brief.ownerUid===user?.uid),[allBriefs,user?.uid]);
+ const visible=useMemo(()=>items.filter(brief=>(roleFilter==='All'||brief.role===roleFilter)&&`${brief.title} ${brief.clientName} ${brief.category}`.toLowerCase().includes(search.toLowerCase())),[items,roleFilter,search]);
  const name=user?.displayName?.trim()||user?.email?.split('@')[0]||'there';
  const openProject=(brief:Brief)=>{
   if(brief.role==='Client'){
@@ -56,9 +56,9 @@ export function DashboardPage(){
   }
   navigate(`/brief/editor/${encodeURIComponent(brief.id)}`);
  };
- const freelancerCount=items.filter(item=>(item.role||'Freelancer')==='Freelancer').length;
+ const freelancerCount=items.filter(item=>item.role==='Freelancer').length;
  const clientCount=items.filter(item=>item.role==='Client').length;
- const freelancerCompleted=items.filter(item=>(item.role||'Freelancer')==='Freelancer'&&item.status==='Complete').length;
+ const freelancerCompleted=items.filter(item=>item.role==='Freelancer'&&item.status==='Complete').length;
  const clientCompleted=items.filter(item=>item.role==='Client'&&item.status==='Complete').length;
  const localTime=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',timeZone:context.timeZone}).format(now);
  const stats=[
