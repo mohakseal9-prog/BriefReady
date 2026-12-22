@@ -1,6 +1,6 @@
 import {createContext,useContext,useEffect,useMemo,useState} from 'react';
 import {GoogleAuthProvider,createUserWithEmailAndPassword,deleteUser,getAuth,onAuthStateChanged,signInWithEmailAndPassword,signInWithPopup,signOut,updateProfile,type User} from 'firebase/auth';
-import {initializeApp} from 'firebase/app';
+import {app} from '../firebase';
 import {useUIStore} from '../store/uiStore';
 import {useRoomStore} from '../store/roomStore';
 import {apiFetch} from '../api/client';
@@ -8,9 +8,7 @@ import {apiFetch} from '../api/client';
 export type UserRole='Client'|'Freelancer'|'Agency'|'Admin';
 type AuthValue={user:User|null;loading:boolean;role:UserRole|null;signIn:(email:string,password:string,preferredRole?:UserRole)=>Promise<UserRole|null>;signUp:(name:string,email:string,password:string,role:UserRole)=>Promise<UserRole|null>;google:(preferredRole?:UserRole)=>Promise<UserRole|null>;signOut:()=>Promise<void>;deleteAccount:()=>Promise<void>};
 const AuthContext=createContext<AuthValue|null>(null);
-const config={apiKey:import.meta.env.VITE_FIREBASE_API_KEY,authDomain:import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,projectId:import.meta.env.VITE_FIREBASE_PROJECT_ID};
-const enabled=Boolean(config.apiKey&&config.projectId);
-const auth=enabled?getAuth(initializeApp(config)):null;
+const auth=app?getAuth(app):null;
 const adoptGuestData=(uid:string)=>{useUIStore.getState().adoptGuestBriefs(uid);useRoomStore.getState().adoptGuestRooms(uid)};
 const isUserRole=(value:unknown):value is UserRole=>value==='Client'||value==='Freelancer'||value==='Agency'||value==='Admin';
 async function loadRole(user:User,preferredRole?:UserRole):Promise<UserRole|null>{

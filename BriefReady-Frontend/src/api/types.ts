@@ -4,5 +4,5 @@ export interface CsvExportRequest{briefs:Brief[];filename?:string}
 export type RequestStatus='Confirmed'|'Unclear'|'Missing'|'Complete'|'Pending';
 export interface Request{id:string;clientName:string;clientEmail:string;company:string;projectName:string;category:string;status:RequestStatus;createdAt:string;budget?:string;timeline?:string;objective?:string;targetAudience?:string;deliverables?:string[];requirements?:string[];originalEmail?:string;missingInformation?:string[]}
 export interface ParsedResult{request:Request;extractedData:Record<string,string>;missingInformation:string[];confidence:number;questions:Question[];parserSource:'huggingface'|'fallback'}
-export interface Question{id:string;priority:'P0'|'P1'|'P2';question:string;reason:string}
+export interface Question{id:string;priority:'P0'|'P1'|'P2';question:string;reason:string;category?:string;options?:string[]}
 export interface Clarification{id:string;requestId:string;question:string;answer?:string;required:boolean}
