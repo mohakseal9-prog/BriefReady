@@ -14,6 +14,14 @@ async function readRole(user:User):Promise<AccountRole>{
  const account=await apiFetch<{role?:string}>('/account',{},await user.getIdToken());
  return account.role==='Client'?'Client':'Freelancer';
 }
+const storedWorkspaceRole=():AccountRole|null=>{
+ const saved=sessionStorage.getItem('briefready.workspaceRole');
+ return saved==='Client'||saved==='Freelancer'?saved:null;
+};
+const saveWorkspaceRole=(role:AccountRole)=>sessionStorage.setItem('briefready.workspaceRole',role);
+async function readRoleOrFallback(user:User,fallback:AccountRole):Promise<AccountRole>{
+ try{return await readRole(user)}catch{return fallback}
+}
 const adoptGuestData=(uid:string)=>{useUIStore.getState().adoptGuestBriefs(uid);useRoomStore.getState().adoptGuestRooms(uid)};
 
 export function AuthProvider({children}:{children:React.ReactNode}){
@@ -26,11 +34,16 @@ export function AuthProvider({children}:{children:React.ReactNode}){
   return onAuthStateChanged(auth,async current=>{
    setUser(current);setLoading(true);
    if(!current){setRole(null);setWorkspaceRoleState(null);sessionStorage.removeItem('briefready.workspaceRole');setLoading(false);return}
-   try{const accountRole=await readRole(current);setRole(accountRole);const saved=sessionStorage.getItem('briefready.workspaceRole') as AccountRole|null;setWorkspaceRoleState(saved==='Client'||saved==='Freelancer'?saved:accountRole)}catch{setRole('Client');setWorkspaceRoleState('Client')}finally{setLoading(false)}
+   try{
+    const saved=storedWorkspaceRole();
+    const accountRole=saved||await readRoleOrFallback(current,'Freelancer');
+    setRole(accountRole);
+    setWorkspaceRoleState(saved||accountRole);
+   }finally{setLoading(false)}
   });
  },[]);
  useEffect(()=>{
-  if(!user||role==='Client'||!db)return;
+  if(!user||workspaceRole!=='Freelancer'||!db)return;
   return onSnapshot(query(collection(db,'rooms'),where('ownerUid','==',user.uid)),snapshot=>{
    const remote=snapshot.docs.map(document=>{
     const data=document.data();const updatedAt=data.updatedAt?.toDate?.()?.toISOString?.()||new Date().toISOString();const request=data.parsed?.request;
@@ -39,12 +52,12 @@ export function AuthProvider({children}:{children:React.ReactNode}){
    });
    useRoomStore.getState().syncRemoteRooms(remote);
   });
- },[user,role]);
+ },[user,workspaceRole]);
  const value=useMemo<AuthValue>(()=>({user,role,workspaceRole,loading,
-  setWorkspaceRole:next=>{setWorkspaceRoleState(next);sessionStorage.setItem('briefready.workspaceRole',next)},
-  signIn:async(email,password,chosenRole)=>{if(!auth)throw new Error('Firebase is not configured');const credential=await signInWithEmailAndPassword(auth,email,password);adoptGuestData(credential.user.uid);const accountRole=await readRole(credential.user);setRole(accountRole);const active=chosenRole||accountRole;setWorkspaceRoleState(active);sessionStorage.setItem('briefready.workspaceRole',active);return active},
-  signUp:async(name,email,password,accountRole)=>{if(!auth)throw new Error('Firebase is not configured');const credential=await createUserWithEmailAndPassword(auth,email,password);await updateProfile(credential.user,{displayName:name});adoptGuestData(credential.user.uid);await apiFetch('/account/bootstrap',{method:'POST',body:JSON.stringify({role:accountRole})},await credential.user.getIdToken());setRole(accountRole);setWorkspaceRoleState(accountRole);sessionStorage.setItem('briefready.workspaceRole',accountRole);return accountRole},
-  google:async(chosenRole)=>{if(!auth)throw new Error('Firebase is not configured');const credential=await signInWithPopup(auth,new GoogleAuthProvider());adoptGuestData(credential.user.uid);const accountRole=await readRole(credential.user);setRole(accountRole);const active=chosenRole||accountRole;setWorkspaceRoleState(active);sessionStorage.setItem('briefready.workspaceRole',active);return active},
+  setWorkspaceRole:next=>{setWorkspaceRoleState(next);saveWorkspaceRole(next)},
+  signIn:async(email,password,chosenRole)=>{if(!auth)throw new Error('Firebase is not configured');const preferred=chosenRole||storedWorkspaceRole()||'Freelancer';saveWorkspaceRole(preferred);const credential=await signInWithEmailAndPassword(auth,email,password);adoptGuestData(credential.user.uid);const accountRole=chosenRole||await readRoleOrFallback(credential.user,preferred);setRole(accountRole);setWorkspaceRoleState(preferred);saveWorkspaceRole(preferred);return preferred},
+  signUp:async(name,email,password,accountRole)=>{if(!auth)throw new Error('Firebase is not configured');saveWorkspaceRole(accountRole);const credential=await createUserWithEmailAndPassword(auth,email,password);await updateProfile(credential.user,{displayName:name});adoptGuestData(credential.user.uid);await apiFetch('/account/bootstrap',{method:'POST',body:JSON.stringify({role:accountRole})},await credential.user.getIdToken());setRole(accountRole);setWorkspaceRoleState(accountRole);saveWorkspaceRole(accountRole);return accountRole},
+  google:async(chosenRole)=>{if(!auth)throw new Error('Firebase is not configured');const preferred=chosenRole||storedWorkspaceRole()||'Freelancer';saveWorkspaceRole(preferred);const credential=await signInWithPopup(auth,new GoogleAuthProvider());adoptGuestData(credential.user.uid);const accountRole=chosenRole||await readRoleOrFallback(credential.user,preferred);setRole(accountRole);setWorkspaceRoleState(preferred);saveWorkspaceRole(preferred);return preferred},
   signOut:async()=>{if(auth)await signOut(auth)},
   deleteAccount:async()=>{if(!auth?.currentUser)throw new Error('No signed-in account was found.');await deleteUser(auth.currentUser)}
  }),[user,role,workspaceRole,loading]);
