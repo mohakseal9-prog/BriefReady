@@ -1,0 +1,3 @@
+export interface ParsedResult{title:string;objective:string;deliverables:string[];missingInfo:string[]}
+export interface EmailParser{parse(input:{content:string;fileName?:string}):Promise<ParsedResult>}
+export class MockEmailParser implements EmailParser{async parse({content}: {content:string}){const name=content.match(/(?:hi|hello|dear)\s+([a-z]+(?:\s+[a-z]+)?)/i)?.[1]||'';const objective=content.match(/(?:looking for|need|project)\s+([^.!?]+)/i)?.[1]?.trim()||'';const missingInfo:string[]=[];if(!objective)missingInfo.push('Objective');if(!/deliverable|website|campaign|report|design/i.test(content))missingInfo.push('Deliverables');return{title:name?`${name}'s project`:'Project brief',objective,deliverables:[],missingInfo}}}

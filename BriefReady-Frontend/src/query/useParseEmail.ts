@@ -1,46 +1,45 @@
 import {useMutation} from '@tanstack/react-query';
 import type {ParsedResult} from '../api/types';
-import {parseEmailFallback} from '../api/emailParser';
+import {generateQuestions} from '../ai/questions';
 import {useRoomStore} from '../store/roomStore';
 import {useAuth} from '../auth/AuthContext';
 import {useUIStore} from '../store/uiStore';
-import {apiFetch} from '../api/client';
-import {getAuth,onAuthStateChanged,type User} from 'firebase/auth';
-
 export interface ParseEmailInput{content:string;fileName?:string}
-interface ParseEmailResponse extends ParsedResult{questions:ParsedResult['questions'];parserSource:'huggingface'|'fallback'}
-
-async function parseEmail(input:ParseEmailInput,ownerUid:string,user:User|null):Promise<ParsedResult>{
- let parsed:ParsedResult;
- try{
-  parsed=await apiFetch<ParseEmailResponse>('/parseEmail',{method:'POST',body:JSON.stringify(input)});
-  if(!parsed.request?.id||!Array.isArray(parsed.questions)||!Array.isArray(parsed.missingInformation))throw new Error('Invalid parser response');
- }catch{
-  parsed=parseEmailFallback(input.content,input.fileName);
- }
- const room=useRoomStore.getState().createRoom(parsed,parsed.questions,ownerUid);
- if(user){
-  try{
-   const token=await user.getIdToken();
-   const result=await apiFetch<{ok:boolean;clientNotified?:boolean;nestedPath?:string}>('/rooms',{method:'POST',body:JSON.stringify({id:room.id,key:room.key,parsed,questions:parsed.questions})},token);
-   useRoomStore.getState().markRoomRemoteSaved(room.id,result.clientNotified===true,result.nestedPath);
-  }catch{
-   // The brief remains available locally; the review page shows that the room is not shareable yet.
-  }
- }
- useUIStore.getState().addBrief({id:parsed.request.id,title:parsed.request.projectName,description:parsed.request.objective||'Parsed from a client email',clientName:parsed.request.clientName,deadline:parsed.request.timeline||'To be confirmed',budget:parsed.request.budget||'To be confirmed',category:parsed.request.category,status:'Draft',createdAt:parsed.request.createdAt,ownerUid,role:'Freelancer',originalEmail:parsed.request.originalEmail,clientEmail:parsed.request.clientEmail,targetAudience:parsed.request.targetAudience,missingInformation:parsed.missingInformation});
+async function parseEmail(input:ParseEmailInput,ownerUid:string):Promise<ParsedResult>{
+ // Local mock parser keeps this frontend usable until a backend endpoint is connected.
+ await new Promise(resolve=>window.setTimeout(resolve,600));
+ const name=input.content.match(/(?:regards|thanks|from)[,: ]+([A-Z][a-z]+)/i)?.[1]??'New client';
+ const budget=input.content.match(/\$[\d,]+(?:\s*[-–]\s*\$?[\d,]+)?/)?.[0]??'Not specified';
+ const timeline=input.content.match(/\b\d+\s*(?:days?|weeks?|months?)\b/i)?.[0]??'Not specified';
+ const missingInformation=['Target audience','Target launch date'];
+ const request={id:`BR-${Date.now().toString().slice(-4)}`,clientName:name,clientEmail:'client@example.com',company:'New client',projectName:input.fileName?.replace(/\.eml$/i,'')||'New project brief',category:'General',status:'Unclear' as const,createdAt:new Date().toISOString().slice(0,10),objective:'Clarify the client’s goals and desired outcomes.',budget,timeline,deliverables:[],requirements:[],missingInformation,originalEmail:input.content};
+ const pageTerms=input.content.match(/\b(?:home|about|contact|landing|dashboard|pricing|blog|checkout|account|portfolio)\b/gi)?.map(term=>term.toLowerCase());
+ const techTerms=input.content.match(/\b(?:react|node|wordpress|shopify|figma|firebase|api|stripe|typescript|javascript)\b/gi)?.map(term=>term.toLowerCase());
+ const vagueTerms=input.content.match(/\b(?:asap|soon|modern|simple|professional|nice|quick|clean)\b/gi)?.map(term=>term.toLowerCase());
+ const extractedData={'Client name':name,'Company':'New client','Project':request.projectName,'Objective':request.objective,'Budget':budget,'Timeline':timeline,...(pageTerms?.length?{'Pages / deliverables':[...new Set(pageTerms)].join(', ')}:{}),...(techTerms?.length?{'Technology':[...new Set(techTerms)].join(', ')}:{}),...(vagueTerms?.length?{'Vague terms':[...new Set(vagueTerms)].join(', ')}:{})};
+ const questionResult=await generateQuestions(input.content,extractedData,missingInformation);
+ const missingInformationFromApi=questionResult.missing.map(item=>item.field);
+ const parsed={request:{...request,missingInformation:missingInformationFromApi},extractedData,missingInformation:missingInformationFromApi,confidence:82};
+ const questions=questionResult.questions;
+ const room=useRoomStore.getState().createRoom(parsed,questions,ownerUid);
+ useUIStore.getState().addBrief({
+  id:request.id,
+  title:request.projectName,
+  description:request.objective||'Parsed from a client email',
+  clientName:request.clientName,
+  deadline:request.timeline||'To be confirmed',
+  budget:request.budget||'To be confirmed',
+  category:request.category,
+  status:'Draft',
+  createdAt:request.createdAt,
+  ownerUid,
+  role:'Freelancer',
+  originalEmail:request.originalEmail,
+  clientEmail:request.clientEmail,
+  missingInformation:missingInformationFromApi
+ });
  sessionStorage.setItem('briefready.roomId',room.id);
  sessionStorage.setItem('briefready.roomKey',room.key);
  return parsed;
 }
-
-export function useParseEmail(){
- const{user,loading}=useAuth();
- return useMutation({mutationFn:async(input:ParseEmailInput)=>{
-  let currentUser=user;
-  if(loading)currentUser=await new Promise<User|null>(resolve=>{
-   const unsubscribe=onAuthStateChanged(getAuth(),value=>{unsubscribe();resolve(value)});
-  });
-  return parseEmail(input,currentUser?.uid||'guest',currentUser);
- }});
-}
+export function useParseEmail(){const{user}=useAuth();return useMutation({mutationFn:(input:ParseEmailInput)=>parseEmail(input,user?.uid||'guest')})}

@@ -5,14 +5,10 @@ import type {Brief} from '../api/types';
 import {useAuth} from '../auth/AuthContext';
 import {NotificationSection} from '../components/NotificationSection';
 import {CSVExport} from '../components/CSVExport';
-import {ProjectActions} from '../components/ProjectActions';
-import {ProjectDeleteDialog} from '../components/ProjectDeleteDialog';
 import {Card} from '../components/ui/Card';
 import {Input} from '../components/ui/Input';
 import {useUIStore} from '../store/uiStore';
 import {useRoomStore} from '../store/roomStore';
-import type {SessionRoom} from '../store/roomStore';
-import {apiFetch} from '../api/client';
 
 function localContext(){
  const timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
@@ -32,15 +28,9 @@ function greeting(timeZone:string){
 export function DashboardPage(){
  const navigate=useNavigate();
  const allBriefs=useUIStore(state=>state.briefs);
- const updateBrief=useUIStore(state=>state.updateBrief);
- const deleteBrief=useUIStore(state=>state.deleteBrief);
- const deleteRoom=useRoomStore(state=>state.deleteRoom);
- const rooms=useRoomStore(state=>state.rooms);
  const{user}=useAuth();
  const[view,setView]=useState<'cards'|'list'>('cards');
  const[search,setSearch]=useState('');
- const[deleteCandidate,setDeleteCandidate]=useState<Brief|null>(null);
- const[deleteError,setDeleteError]=useState('');
  const[roleFilter,setRoleFilter]=useState<'All'|'Freelancer'|'Client'>('All');
  const[now,setNow]=useState(()=>new Date());
  const context=useMemo(localContext,[]);
@@ -55,14 +45,6 @@ export function DashboardPage(){
   return()=>{window.clearInterval(timer);window.removeEventListener('storage',storage);window.removeEventListener('briefready:briefs-updated',sync);window.removeEventListener('briefready:rooms-updated',sync)};
  },[]);
 
- useEffect(()=>{
-  if(!user)return;
-  let active=true;
-  const refresh=async()=>{try{const token=await user.getIdToken();const remoteRooms=await apiFetch<SessionRoom[]>('/rooms',{},token);if(active)remoteRooms.forEach(room=>{useRoomStore.getState().hydrateRoom(room);const request=room.parsed?.request;if(!request)return;const current=useUIStore.getState().briefs.find(brief=>brief.id===room.id);const next={id:room.id,title:request.projectName,description:request.objective||'Parsed from a client email',clientName:request.clientName,deadline:request.timeline||'To be confirmed',budget:request.budget||'To be confirmed',category:request.category,targetAudience:request.targetAudience,status:current?.status||'Draft' as Brief['status'],createdAt:request.createdAt,ownerUid:user.uid,role:'Freelancer' as const,originalEmail:request.originalEmail,clientEmail:request.clientEmail,missingInformation:room.parsed.missingInformation,requirements:request.requirements};if(!current||current.title!==next.title||current.description!==next.description||current.clientName!==next.clientName||current.deadline!==next.deadline||current.budget!==next.budget||current.targetAudience!==next.targetAudience||JSON.stringify(current.missingInformation)!==JSON.stringify(next.missingInformation)||JSON.stringify(current.requirements)!==JSON.stringify(next.requirements))useUIStore.getState().addBrief(next)})}catch{/* Offline or expired sessions leave the locally cached workspace available. */}};
-  void refresh();const timer=window.setInterval(()=>void refresh(),15000);
-  return()=>{active=false;window.clearInterval(timer)};
- },[user]);
-
  const items=useMemo(()=>allBriefs.filter(brief=>brief.ownerUid===user?.uid),[allBriefs,user?.uid]);
  const visible=useMemo(()=>items.filter(brief=>(roleFilter==='All'||brief.role===roleFilter)&&`${brief.title} ${brief.clientName} ${brief.category}`.toLowerCase().includes(search.toLowerCase())),[items,roleFilter,search]);
  const name=user?.displayName?.trim()||user?.email?.split('@')[0]||'there';
@@ -74,8 +56,6 @@ export function DashboardPage(){
   }
   navigate(`/brief/editor/${encodeURIComponent(brief.id)}`);
  };
- const markComplete=(brief:Brief)=>updateBrief({...brief,status:'Complete'});
- const confirmDelete=async()=>{if(!deleteCandidate)return;const candidate=deleteCandidate;setDeleteError('');const room=rooms.find(item=>item.id===candidate.id);if(candidate.role==='Freelancer'&&room?.remoteSaved){try{const token=await user?.getIdToken();if(!token)throw new Error('Sign in again to remove the shared client room.');await apiFetch(`/rooms/${encodeURIComponent(candidate.id)}`,{method:'DELETE'},token)}catch{setDeleteError('Could not remove the shared client room. Check your connection and try again.');return}}deleteBrief(candidate.id);if(candidate.role==='Freelancer'){deleteBrief(`${candidate.id}-CLIENT`);deleteRoom(candidate.id)}setDeleteCandidate(null)};
  const freelancerCount=items.filter(item=>item.role==='Freelancer').length;
  const clientCount=items.filter(item=>item.role==='Client').length;
  const freelancerCompleted=items.filter(item=>item.role==='Freelancer'&&item.status==='Complete').length;
@@ -116,21 +96,20 @@ export function DashboardPage(){
      <CSVExport briefs={visible}/>
     </div>
    </div>
-   {view==='cards'?<div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">{visible.map(brief=><MiniBriefCard key={brief.id} brief={brief} onClick={()=>openProject(brief)} onComplete={()=>markComplete(brief)} onDelete={()=>setDeleteCandidate(brief)}/>)}</div>:<div className="divide-y divide-border">{visible.map(brief=><div key={brief.id} className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5"><button type="button" onClick={()=>openProject(brief)} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left transition hover:bg-surfaceLight"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-blue/25 text-teal"><BriefcaseBusiness size={15}/></span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-text">{brief.title}</span><span className="mt-1 block truncate text-[10px] text-muted">{brief.clientName} · {brief.category}</span></span><span className="hidden text-[10px] text-muted sm:inline">{brief.deadline}</span><span className="rounded-full bg-blue/30 px-2.5 py-1 text-[9px] font-semibold text-text">{brief.role||'Freelancer'}</span><span className="rounded-full bg-teal/10 px-2.5 py-1 text-[9px] font-semibold text-teal">{brief.status}</span></button>{brief.role!=='Client'&&<ProjectActions status={brief.status} onComplete={()=>markComplete(brief)} onDelete={()=>setDeleteCandidate(brief)}/>}</div>)}</div>}
+   {view==='cards'?<div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">{visible.map(brief=><MiniBriefCard key={brief.id} brief={brief} onClick={()=>openProject(brief)}/>)}</div>:<div className="divide-y divide-border">{visible.map(brief=><button key={brief.id} type="button" onClick={()=>openProject(brief)} className="flex w-full flex-wrap items-center gap-3 px-4 py-4 text-left transition hover:bg-surfaceLight sm:px-5"><span className="grid h-9 w-9 place-items-center rounded-lg bg-blue/25 text-teal"><BriefcaseBusiness size={15}/></span><div className="min-w-40 flex-1"><p className="text-xs font-semibold text-text">{brief.title}</p><p className="mt-1 text-[10px] text-muted">{brief.clientName} · {brief.category}</p></div><span className="text-[10px] text-muted">{brief.deadline}</span><span className="rounded-full bg-blue/30 px-2.5 py-1 text-[9px] font-semibold text-text">{brief.role||'Freelancer'}</span><span className="rounded-full bg-teal/10 px-2.5 py-1 text-[9px] font-semibold text-teal">{brief.status}</span></button>)}</div>}
    {visible.length===0&&<p className="px-5 py-10 text-center text-xs text-muted">{roleFilter==='All'?'No briefs are in this account yet.':`No ${roleFilter} requests match this view.`}</p>}
    <div className="flex items-center justify-between border-t border-border bg-surfaceLight px-5 py-3"><span className="text-[9px] uppercase tracking-[.1em] text-muted">Showing {visible.length} of {items.length}</span><button type="button" onClick={()=>window.location.assign('/brief')} className="inline-flex items-center gap-1 text-[10px] font-semibold text-teal hover:text-text">View all briefs <ArrowUpRight size={13}/></button></div>
   </Card>
   <div className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-teal/20 bg-teal/5 px-4 py-3"><p className="text-[10px] text-muted"><span className="font-semibold text-text">{items.length} briefs in your account.</span> {items.length?'Activity updates live.':'Create a brief to begin.'}</p><span className="flex shrink-0 items-center gap-1 text-[9px] font-semibold text-teal">LIVE WORKSPACE <span className="h-1.5 w-1.5 rounded-full bg-teal"/></span></div>
-   <ProjectDeleteDialog title={deleteCandidate?.title??null} error={deleteError} onOpenChange={open=>{if(!open){setDeleteCandidate(null);setDeleteError('')}}} onConfirm={()=>void confirmDelete()}/>
  </main>;
 }
 
-function MiniBriefCard({brief,onClick,onComplete,onDelete}:{brief:Brief;onClick():void;onComplete():void;onDelete():void}){
- return <article className="rounded-xl border border-border bg-surfaceLight p-4 transition hover:border-teal/30"><button type="button" onClick={onClick} className="group w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+function MiniBriefCard({brief,onClick}:{brief:Brief;onClick():void}){
+ return <button type="button" onClick={onClick} className="group w-full rounded-xl border border-border bg-surfaceLight p-4 text-left transition hover:border-teal/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
   <div className="flex items-center justify-between gap-3"><span className="text-[9px] font-semibold uppercase tracking-[.1em] text-muted">{brief.category}</span><span className="rounded-full bg-blue/40 px-2 py-1 text-[9px] text-text">{brief.status}</span></div>
   <h3 className="mt-3 font-heading text-sm font-semibold text-text">{brief.title}</h3><p className="mt-1 text-[10px] text-muted">{brief.clientName}</p>
   <div className="mt-3 flex items-center justify-between border-t border-border/70 pt-3 text-[9px] text-muted"><span className="flex items-center gap-1"><Clock3 size={11}/>Due {brief.deadline}</span><span className="rounded-full bg-teal/10 px-2 py-1 text-teal">{brief.role||'Freelancer'}</span><ArrowDown size={12} className="rotate-[-45deg] text-teal transition group-hover:text-gold"/></div>
- </button>{brief.role!=='Client'&&<div className="mt-3"><ProjectActions status={brief.status} onComplete={onComplete} onDelete={onDelete}/></div>}</article>;
+ </button>;
 }
 
 function RoleSummary({label,requested,completed,active,onClick}:{label:'Freelancer'|'Client';requested:number;completed:number;active:boolean;onClick():void}){
