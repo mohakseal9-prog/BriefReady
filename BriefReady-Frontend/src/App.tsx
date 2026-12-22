@@ -22,10 +22,10 @@ function RoutedApp(){
  return <>{!clientPage&&<Navbar/>}<Routes>
   <Route path="/" element={<HomePage/>}/>
   <Route path="/signin" element={<SignInPage/>}/><Route path="/signup" element={<SignUpPage/>}/><Route path="/forgot-password" element={<ForgotPasswordPage/>}/>
-  <Route path="/join" element={<JoinPage/>}/><Route path="/client/brief/:id" element={<ClientBriefPage/>}/>
-  <Route path="/email" element={<WorkflowPage><EmailInputPage/></WorkflowPage>}/>
-  <Route path="/analysis" element={<WorkflowPage><AnalysisProgressPage/></WorkflowPage>}/>
-  <Route path="/review" element={<WorkflowPage><SideBySideReviewPage/></WorkflowPage>}/>
+  <Route path="/join" element={<ProtectedRoute><JoinPage/></ProtectedRoute>}/><Route path="/client/brief/:id" element={<ProtectedRoute><ClientBriefPage/></ProtectedRoute>}/>
+  <Route path="/email" element={<ProtectedRoute><WorkflowPage><EmailInputPage/></WorkflowPage></ProtectedRoute>}/>
+  <Route path="/analysis" element={<ProtectedRoute><WorkflowPage><AnalysisProgressPage/></WorkflowPage></ProtectedRoute>}/>
+  <Route path="/review" element={<ProtectedRoute><WorkflowPage><SideBySideReviewPage/></WorkflowPage></ProtectedRoute>}/>
   <Route path="/brief" element={<ProtectedRoute><BriefPage/></ProtectedRoute>}/>
   <Route path="/brief/editor" element={<WorkflowPage><BriefEditorPage/></WorkflowPage>}/>
   <Route path="/brief/editor/:id" element={<WorkflowPage><BriefEditorPage/></WorkflowPage>}/>
