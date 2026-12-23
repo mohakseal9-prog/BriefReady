@@ -32,7 +32,7 @@ function RoutedApp(){
   <Route path="/dashboard" element={<ProtectedRoute><DashboardPage/></ProtectedRoute>}/>
   <Route path="/segmentation" element={<ProtectedRoute><WorkflowPage><SegmentationReportPage/></WorkflowPage></ProtectedRoute>}/>
   <Route path="/settings" element={<Navigate to="/account" replace/>}/>
-  <Route path="/account" element={<ProtectedRoute><AccountPage/></ProtectedRoute>}/>
+  <Route path="/account" element={<ProtectedRoute access="any"><AccountPage/></ProtectedRoute>}/>
   <Route path="/clarify/:token" element={<ProtectedRoute><ClarificationFormPage/></ProtectedRoute>}/>
   <Route path="*" element={<Navigate to="/" replace/>}/>
  </Routes></>;

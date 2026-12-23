@@ -11,7 +11,7 @@ export function Navbar(){
  const compactPage=location.pathname.startsWith('/brief/editor')||location.pathname.startsWith('/client/brief')||['/email','/join'].includes(location.pathname);
  const compactHeader=['/account','/email','/join'].includes(location.pathname);const[mobileOpen,setMobileOpen]=useState(false);
  const freelancerLinks=[{to:'/email',label:'Brief builder',icon:FilePlus2},{to:'/brief',label:'Your briefs',icon:BriefcaseBusiness},{to:'/segmentation',label:'Clients',icon:Users},{to:'/dashboard',label:'Dashboard',icon:LayoutDashboard},{to:'/settings',label:'Settings',icon:Settings}];
- const clientLinks=[{to:'/client/dashboard',label:'Client dashboard',icon:BriefcaseBusiness}];
+ const clientLinks=[{to:'/client/dashboard',label:'Client dashboard',icon:BriefcaseBusiness},{to:'/account',label:'Settings',icon:Settings}];
  const links=role==='Client'?clientLinks:freelancerLinks;
  const visibleLinks=compactHeader&&role!=='Client'?links.filter(link=>!['/email','/brief','/segmentation'].includes(link.to)):links;
  const brand=<Link to="/" aria-label="BriefReady home" className="flex shrink-0 items-center gap-2.5"><span className="grid h-9 w-9 place-items-center rounded-xl border border-teal/30 bg-teal/10 text-teal"><Sparkles size={17}/></span><span className="font-heading text-lg font-semibold tracking-tight text-text">Brief<span className="text-teal">Ready</span></span></Link>;

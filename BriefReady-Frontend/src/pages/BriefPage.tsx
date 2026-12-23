@@ -11,7 +11,9 @@ import {useRoomStore} from '../store/roomStore';
 import {useUIStore} from '../store/uiStore';
 
 export function BriefPage(){
- const items=useUIStore(state=>state.briefs);
+ const allItems=useUIStore(state=>state.briefs);
+ const{user}=useAuth();
+ const items=allItems.filter(brief=>brief.ownerUid===user?.uid);
  const addBrief=useUIStore(state=>state.addBrief);
  const[modalOpen,setModalOpen]=useState(false);
  const[search,setSearch]=useState('');
@@ -22,7 +24,7 @@ export function BriefPage(){
    <div className="flex flex-wrap gap-2"><Link to="/email" className="inline-flex min-h-10 items-center rounded-full border border-teal/40 px-4 text-xs font-semibold text-teal transition hover:bg-teal/10">Create from email</Link><Button onClick={()=>setModalOpen(true)} icon={<Plus size={16}/>}>Add New Brief</Button></div>
   </div>
   <div className="mb-5 flex items-center justify-between gap-4 border-b border-border pb-4">
-   <div><p className="text-[9px] font-semibold uppercase tracking-[.14em] text-muted">YOUR BRIEFS</p><p className="mt-1 text-xs text-text">{items.length} briefs in your workspace</p></div>
+   <div><p className="text-[9px] font-semibold uppercase tracking-[.14em] text-muted">YOUR BRIEFS</p><p className="mt-1 text-xs text-text">{items.length} briefs you created</p></div>
    <label className="relative block w-full max-w-[250px]"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted"/><input aria-label="Search briefs" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Find a brief" className="h-10 w-full rounded-lg border border-border bg-surface px-3 pl-9 text-xs text-text placeholder:text-muted focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/20"/></label>
   </div>
   {visible.length?<div className="grid gap-4 md:grid-cols-2">{visible.map((brief,index)=><BriefCard key={brief.id} brief={brief} index={index}/>)}</div>:<Card className="px-5 py-14 text-center"><p className="font-heading text-lg font-semibold text-text">No briefs found.</p><p className="mt-2 text-xs text-muted">Try another search or start a new brief.</p></Card>}
