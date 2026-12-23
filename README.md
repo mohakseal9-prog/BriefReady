@@ -1,5 +1,7 @@
 # BriefReady
 
+Live app: [briefready-black.vercel.app](https://briefready-black.vercel.app)
+
 BriefReady turns a client email into a project brief, lets the freelancer ask for missing details, and gives the client a project dashboard for questions and messages.
 
 ## Project layout
