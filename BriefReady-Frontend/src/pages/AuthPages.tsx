@@ -4,6 +4,17 @@ import {Eye,EyeOff} from 'lucide-react';
 import {useAuth,type AccountRole} from '../auth/AuthContext';
 import {AuthLayout} from '../auth/AuthLayout';
 
+function authErrorMessage(error:unknown){
+ const code=(error as {code?:string})?.code;
+ if(code==='auth/unauthorized-domain')return 'Google sign-in is not enabled for this domain. Add localhost or the app domain under Firebase Authentication → Settings → Authorized domains.';
+ if(code==='auth/operation-not-allowed')return 'Google sign-in is not enabled for this Firebase project. Enable Google under Firebase Authentication → Sign-in method.';
+ if(code==='auth/popup-blocked')return 'Your browser blocked the Google sign-in popup. Allow popups for this site and try again.';
+ if(code==='auth/popup-closed-by-user')return 'The Google sign-in window was closed before sign-in finished.';
+ if(code==='auth/account-exists-with-different-credential')return 'An account with this email already uses another sign-in method. Sign in with that method first.';
+ if(code==='auth/network-request-failed')return 'Google sign-in could not reach Firebase. Check your connection and try again.';
+ return error instanceof Error?error.message:'Unable to continue.';
+}
+
 function PasswordField({value,onChange,label='Password'}:{value:string;onChange:(value:string)=>void;label?:string}){
  const[show,setShow]=useState(false);
  return <label className="block text-sm font-semibold text-text">{label}<span className="relative mt-1 block"><input type={show?'text':'password'} value={value} onChange={event=>onChange(event.target.value)} className="w-full rounded-lg border border-border bg-surface px-3 py-3 pr-10 text-sm"/><button type="button" aria-label={show?'Hide password':'Show password'} onClick={()=>setShow(current=>!current)} className="absolute right-3 top-3 text-muted">{show?<EyeOff size={17}/>:<Eye size={17}/>}</button></span></label>;
@@ -19,10 +30,10 @@ function AuthForm({signup=false}:{signup?:boolean}){
   if(signup&&!terms){setError('Please accept the terms.');return}
   setLoading(true);
   try{const accountRole=signup?await signUp(name,email,password,role):await signIn(email,password,role);navigate(destination(accountRole))}
-  catch(err){setError(err instanceof Error?err.message:'Unable to continue.')}
+  catch(err){setError(authErrorMessage(err))}
   finally{setLoading(false)}
  };
- const continueWithGoogle=async()=>{setLoading(true);setError('');try{navigate(destination(await google(role)))}catch(err){setError(err instanceof Error?err.message:'Unable to continue.')}finally{setLoading(false)}};
+ const continueWithGoogle=async()=>{setLoading(true);setError('');try{navigate(destination(await google(role)))}catch(err){setError(authErrorMessage(err))}finally{setLoading(false)}};
  return <form onSubmit={event=>void submit(event)} className="mt-8 space-y-4" noValidate>
   {signup&&<label className="block text-sm font-semibold text-text">Name<input value={name} onChange={event=>setName(event.target.value)} required autoComplete="name" className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-3 text-sm"/></label>}
   <label className="block text-sm font-semibold text-text">Email<input type="email" value={email} onChange={event=>setEmail(event.target.value)} required autoComplete="email" className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-3 text-sm"/></label>

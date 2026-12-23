@@ -19,8 +19,8 @@ export const db:Firestore|null=app?getFirestore(app):null;
 
 if(import.meta.env.DEV&&import.meta.env.VITE_USE_FIREBASE_EMULATORS==='true'){
  const host=import.meta.env.VITE_FIREBASE_EMULATOR_HOST||'127.0.0.1';
- if(auth)connectAuthEmulator(auth,`http://${host}:${Number(import.meta.env.VITE_AUTH_EMULATOR_PORT||9099)}`,{disableWarnings:true});
  if(db)connectFirestoreEmulator(db,host,Number(import.meta.env.VITE_FIRESTORE_EMULATOR_PORT||8080));
+ if(auth&&import.meta.env.VITE_USE_FIREBASE_AUTH_EMULATOR!=='false')connectAuthEmulator(auth,`http://${host}:${Number(import.meta.env.VITE_AUTH_EMULATOR_PORT||9099)}`,{disableWarnings:true});
 }
 
 function getApp(app: FirebaseApp): Auth {
