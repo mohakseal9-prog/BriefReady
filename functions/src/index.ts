@@ -21,7 +21,7 @@ function readGoogleAiStudioApiKey():string{
 const serviceAccountJson=process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
 initializeApp(serviceAccountJson
   ? {credential:cert(JSON.parse(serviceAccountJson)),projectId:process.env.FIREBASE_PROJECT_ID}
-  : {credential:applicationDefault()});
+  : {credential:applicationDefault(),projectId:process.env.FIREBASE_PROJECT_ID});
 const db=getFirestore();
 const app=express();
 app.use(helmet());
@@ -233,6 +233,7 @@ app.post('/api/rooms', auth, freelancerOnly, async (req: Authed, res: Response, 
       ownerUid: req.uid!,
       key: input.key,
       keyHash: hashCode(input.key).toString('hex'),
+      briefStatus: 'Draft',
       parsed: input.parsed,
       questions: input.questions,
       answers: {},
@@ -271,19 +272,40 @@ app.patch('/api/rooms/:id', auth, freelancerOnly, async (req: Authed, res: Respo
     const input = z.object({
       clientName: z.string().optional(), company: z.string().optional(), projectName: z.string().min(1).optional(),
       objective: z.string().optional(), targetAudience: z.string().optional(), category: z.string().optional(), timeline: z.string().optional(), budget: z.string().optional(),
-      deliverables: z.array(z.string()).optional(), requirements: z.array(z.string()).optional()
+      deliverables: z.array(z.string()).optional(), requirements: z.array(z.string()).optional(),
+      briefStatus: z.enum(['Draft','In progress','Review','Complete']).optional()
     }).parse(req.body);
     const roomRef = db.collection('rooms').doc(String(req.params.id));
     const snapshot = await roomRef.get();
     if (!snapshot.exists) throw fail('NOT_FOUND', 'Project room not found.', 404);
     const current = snapshot.data()!;
     if (current.ownerUid !== req.uid) throw fail('FORBIDDEN', 'Not the room owner.', 403);
-    await roomRef.update({
-      parsed: {...current.parsed, request: {...current.parsed.request, ...input}},
-      updatedAt: FieldValue.serverTimestamp()
-    });
+    const {briefStatus,...requestUpdates}=input;
+    const update:Record<string,unknown>={updatedAt:FieldValue.serverTimestamp()};
+    if(Object.keys(requestUpdates).length)update.parsed={...current.parsed,request:{...current.parsed.request,...requestUpdates}};
+    if(briefStatus)update.briefStatus=briefStatus;
+    await roomRef.update(update);
     res.json({ok: true});
   } catch (e) { next(e) }
+});
+
+app.delete('/api/rooms/:id', auth, freelancerOnly, async (req: Authed, res: Response, next: NextFunction) => {
+  try {
+    const roomRef=db.collection('rooms').doc(String(req.params.id));
+    const snapshot=await roomRef.get();
+    if(!snapshot.exists){res.json({ok:true});return}
+    const room=snapshot.data()!;
+    if(room.ownerUid!==req.uid)throw fail('FORBIDDEN','Not the room owner.',403);
+    const clientEmail=String(room.parsed?.request?.clientEmail||'');
+    const projectName=String(room.parsed?.request?.projectName||'');
+    const key=String(room.key||'');
+    await roomRef.delete();
+    if(clientEmail&&projectName&&key){
+      const accessPath=freelancerClientProjectPath(req.uid!,clientEmail,projectName);
+      await db.doc(`${accessPath}/accessCodes/${key}`).delete();
+    }
+    res.json({ok:true});
+  }catch(e){next(e)}
 });
 
 app.post('/api/rooms/:id/notify-freelancer', auth, freelancerOnly, async (req: Authed, res: Response, next: NextFunction) => {

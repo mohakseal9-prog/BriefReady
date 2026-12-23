@@ -22,6 +22,7 @@ interface RoomState{
   rooms:SessionRoom[];
   createRoom:(parsed:ParsedResult,questions:Question[],ownerUid:string,clientEmail?:string,projectName?:string)=>SessionRoom;
   upsertRoom:(room:SessionRoom)=>void;
+  removeRoom:(id:string)=>void;
   syncRemoteRooms:(rooms:SessionRoom[])=>void;
   getRoom:(id:string,key:string)=>SessionRoom|null;
   submitAnswers:(id:string,answers:Record<string,string>)=>void;
@@ -39,6 +40,7 @@ const key=()=>{const bytes=new Uint8Array(6);crypto.getRandomValues(bytes);retur
 export const useRoomStore=create<RoomState>()(persist((set,get)=>({
  rooms:[],
  upsertRoom:room=>{set(state=>({rooms:[room,...state.rooms.filter(item=>item.id!==room.id)]}));notify()},
+ removeRoom:id=>{set(state=>({rooms:state.rooms.filter(room=>room.id!==id)}));notify()},
  syncRemoteRooms:remoteRooms=>{set(state=>{const localById=new Map(state.rooms.map(room=>[room.id,room]));const synced=remoteRooms.map(room=>({...localById.get(room.id),...room,key:room.key||localById.get(room.id)?.key||''}));const ownedIds=new Set(synced.map(room=>room.id));return{rooms:[...synced,...state.rooms.filter(room=>!ownedIds.has(room.id)&&room.ownerUid!=='guest')]}});notify()},
  createRoom:(parsed,questions,ownerUid,clientEmail,projectName)=>{const room={id:parsed.request.id,key:key(),ownerUid,parsed,questions,answers:{},changeRequests:[],clientNotifications:[],freelancerNotifications:[],updatedAt:new Date().toISOString(),clientEmail,projectName};set(state=>({rooms:[room,...state.rooms.filter(item=>item.id!==room.id)]}));notify();return room},
  getRoom:(id,roomKey)=>get().rooms.find(room=>room.id===id&&room.key===roomKey.toUpperCase())||null,
