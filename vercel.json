@@ -5,7 +5,6 @@
   "outputDirectory": "BriefReady-Frontend/dist",
   "functions": {
     "api/[...path].js": {
-      "runtime": "nodejs24.x",
       "includeFiles": "functions/lib/**"
     }
   },
