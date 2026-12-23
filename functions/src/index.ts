@@ -1,6 +1,6 @@
 import express,{NextFunction,Request,Response} from 'express';
 import cors from 'cors';import helmet from 'helmet';import {z} from 'zod';
-import {initializeApp,applicationDefault} from 'firebase-admin/app';
+import {initializeApp,applicationDefault,cert} from 'firebase-admin/app';
 import {getAuth} from 'firebase-admin/auth';
 import {getFirestore,FieldValue} from 'firebase-admin/firestore';
 import {onRequest} from 'firebase-functions/v2/https';
@@ -19,7 +19,10 @@ function readGoogleAiStudioApiKey():string{
   catch{return process.env.GOOGLE_AI_STUDIO_API_KEY||''}
 }
 
-initializeApp({credential:applicationDefault()});
+const serviceAccountJson=process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+initializeApp(serviceAccountJson
+  ? {credential:cert(JSON.parse(serviceAccountJson)),projectId:process.env.FIREBASE_PROJECT_ID}
+  : {credential:applicationDefault()});
 const db=getFirestore();
 const app=express();
 app.use(helmet());
@@ -502,4 +505,5 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   res.status(e.status || 500).json({error: {code: e.code || 'INTERNAL_ERROR', message: e.status === 400 ? e.message : 'Something went wrong.'}})
 });
 
+export {app as expressApp};
 export const api = onRequest({region:'us-central1',secrets:[googleAiStudioApiKey]}, app);

@@ -5,7 +5,7 @@ BriefReady turns a client email into a project brief, lets the freelancer ask fo
 ## Project layout
 
 - `BriefReady-Frontend/`: React, TypeScript, and Vite app. Vercel hosts this static frontend.
-- `functions/`: Firebase Functions API and email parsers. Deploy this backend to Firebase Functions; Vercel does not deploy this folder with the frontend project root.
+- `functions/`: shared Express API and email parsers. The same API runs in the Vercel Function under `api/` or can be deployed to Firebase Functions.
 - `firestore.rules`: Firestore rules for owner-only freelancer room reads. The Functions API uses Firebase Admin for server-side room updates.
 
 ## Local setup
@@ -37,7 +37,7 @@ Open `http://localhost:5173`. Vite proxies `/api` to the Functions emulator. If 
 
 ## Vercel deployment
 
-The Vercel project should use `BriefReady-Frontend` as its Root Directory. Vercel detects Vite, runs `npm run build`, and publishes `dist/`. `BriefReady-Frontend/vercel.json` serves the SPA entry page on nested routes such as `/client/dashboard` and `/brief/editor/BR-0001`.
+Use the repository root (`.`) as the Vercel Root Directory. The root `vercel.json` builds the shared API and Vite frontend, publishes `BriefReady-Frontend/dist`, routes `/api/*` to the Node.js Function, and serves the SPA on nested routes.
 
 The frontend needs these Vercel environment variables in **Production** (and in **Preview** if preview deployments should work):
 
@@ -49,37 +49,26 @@ VITE_FIREBASE_STORAGE_BUCKET=<Firebase storage bucket>
 VITE_FIREBASE_MESSAGING_SENDER_ID=<Firebase messaging sender ID>
 VITE_FIREBASE_APP_ID=<Firebase web app ID>
 VITE_FIREBASE_MEASUREMENT_ID=<Firebase measurement ID, if available>
-VITE_API_BASE_URL=<deployed Firebase API function URL ending in /api>
+VITE_API_BASE_URL=
 VITE_USE_FIREBASE_EMULATORS=false
 ```
 
-For example, after deploying the Firebase function, `VITE_API_BASE_URL` will normally look like `https://us-central1-<project-id>.cloudfunctions.net/api`. Copy the exact URL printed by Firebase CLI and do not add a trailing slash. The frontend adds `/api/...` to this value. The Firebase web configuration and API URL are public client values; **do not add `GOOGLE_AI_STUDIO_API_KEY` to Vercel**.
+Keep `VITE_FIREBASE_PROJECT_ID` set to the existing project `brief-ready-b480f` and use its existing web app configuration so existing Auth accounts remain available. Leave `VITE_API_BASE_URL` blank; browser requests then go to same-origin `/api/*` routes.
 
-Before deploying the frontend, deploy the Functions backend and configure its environment. Create `functions/.env.<firebase-project-id>` (this is ignored by Git) with:
+Add these private Vercel Production environment variables for the API Function (add Preview too if needed):
 
 ```dotenv
+FIREBASE_PROJECT_ID=brief-ready-b480f
+FIREBASE_SERVICE_ACCOUNT_JSON=<service account JSON for brief-ready-b480f>
+GOOGLE_AI_STUDIO_API_KEY=<Google AI Studio key>
 GEMINI_MODEL=gemini-3.5-flash-lite
 CLIENT_APP_URL=https://<your-production-domain>
 ALLOWED_ORIGINS=https://<your-production-domain>
 ```
 
-If you use a Vercel preview URL, add each preview origin to `ALLOWED_ORIGINS` as an exact comma-separated origin. Do not include trailing slashes. Set `RESEND_API_KEY` and `BRIEFREADY_FROM_EMAIL` only if outbound invitation and notification emails are required.
+Create/download a service account key with access to the existing project's Firestore and Firebase Auth Admin APIs, then paste its complete JSON into Vercel's encrypted environment variable field. Never put it in source control or a `VITE_` variable. This is needed because the Vercel Function runs outside Google Cloud. Set `RESEND_API_KEY` and `BRIEFREADY_FROM_EMAIL` only if outbound invitation and notification emails are required. For previews, add each origin to `ALLOWED_ORIGINS` as a comma-separated exact origin without trailing slashes.
 
-The Google AI key is a Firebase backend secret, not a Vercel variable. Create a key in Google AI Studio and set it without putting it in source control. Firebase CLI may prompt for the secret value if it has not been created yet:
-
-```bash
-npx firebase-tools functions:secrets:set GOOGLE_AI_STUDIO_API_KEY --project <firebase-project-id>
-```
-
-The deployed function declares this secret binding, so set the key before deploying Functions. At runtime, parsing automatically switches to the fallback if no key is available locally, Google AI Studio reports quota exhaustion or another provider error, or its response is invalid. `ALLOWED_ORIGINS` is enforced by the API's CORS middleware; include the exact Vercel production origin and any preview origins you plan to use.
-
-Deploy the backend and Firestore rules from the repository root:
-
-```bash
-npx firebase-tools deploy --only functions,firestore:rules --project <firebase-project-id>
-```
-
-Then set the Vercel environment variables, import the repository with Root Directory `BriefReady-Frontend`, Framework Preset `Vite`, Build Command `npm run build`, and Output Directory `dist`. Environment variable changes are applied only to new deployments, so redeploy after changing them.
+Vercel Hobby includes serverless functions with a 300 second maximum duration and base function usage; usage limits apply. See [Vercel's Hobby plan](https://vercel.com/docs/plans/hobby) for current quotas. Vercel environment variable changes apply to new deployments, so redeploy after changing them.
 
 Also add the production Vercel domain to Firebase Authentication → Settings → Authorized domains. Add preview domains there too if you need Firebase sign-in on preview deployments. Cloud Functions for Firebase deployment requires the Firebase project to be on the Blaze plan.
 

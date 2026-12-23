@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npm --prefix functions ci && npm --prefix BriefReady-Frontend ci",
+  "buildCommand": "npm --prefix functions run build && npm --prefix BriefReady-Frontend run build",
+  "outputDirectory": "BriefReady-Frontend/dist",
+  "functions": {
+    "api/[...path].js": {
+      "runtime": "nodejs24.x",
+      "includeFiles": "functions/lib/**"
+    }
+  },
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
