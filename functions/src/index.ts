@@ -1,5 +1,6 @@
 import express,{NextFunction,Request,Response} from 'express';
 import cors from 'cors';import helmet from 'helmet';import {z} from 'zod';
+import {randomInt} from 'node:crypto';
 import {initializeApp,applicationDefault,cert} from 'firebase-admin/app';
 import {getAuth} from 'firebase-admin/auth';
 import {getFirestore,FieldValue} from 'firebase-admin/firestore';
@@ -7,9 +8,7 @@ import {onRequest} from 'firebase-functions/v2/https';
 import {defineSecret} from 'firebase-functions/params';
 import {Resend} from 'resend';
 import {hashCode,checkCode,generateCode,RateLimiter} from './security.js';
-import {normalizeModelAnalysis} from './emailAnalysis.js';
-import {askGoogleAIStudio} from './googleAiParser.js';
-import {parseFallbackEmail} from './fallbackEmailParser.js';
+import {parseEmailWithFallback} from './parseEmailService.js';
 import {applyClientAnswers} from './applyClientAnswers.js';
 
 const googleAiStudioApiKey=defineSecret('GOOGLE_AI_STUDIO_API_KEY');
@@ -29,6 +28,7 @@ app.use(helmet());
 const allowedOrigins=new Set((process.env.ALLOWED_ORIGINS||'http://localhost:5173,http://localhost:5199').split(',').map(origin=>origin.trim()).filter(Boolean));
 app.use(cors({origin:(origin,cb)=>cb(null,!origin||allowedOrigins.has(origin))}));
 app.use(express.json());
+const parseEmailLimiter=new RateLimiter(8,60_000);
 
 type Authed=Request&{uid?:string};
 const auth=async(req:Authed,res:Response,next:NextFunction)=>{
@@ -190,7 +190,7 @@ async function sendFreelancerNotification(input: {to: string; id: string; key: s
 }
 
 const roomSchema = z.object({
-  id: z.string().regex(/^BR-\d{4}$/),
+  id: z.string().regex(/^BR-\d{4,9}$/),
   key: z.string().length(6),
   parsed: z.object({
     request: z.object({
@@ -349,30 +349,14 @@ app.post('/api/rooms/:id/questions', auth, freelancerOnly, async (req: Authed, r
   }catch(e){next(e)}
 });
 
-app.post('/api/parseEmail', auth, freelancerOnly, async (req: Authed, res: Response, next: NextFunction) => {
+app.post('/api/parseEmail', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const input = z.object({content: z.string().min(1), fileName: z.string().optional()}).parse(req.body);
-
-    const model = await askGoogleAIStudio(input.content,readGoogleAiStudioApiKey());
-    let analysis;
-    let parserSource: 'google-ai-studio' | 'fallback';
-
-    if (model) {
-      analysis = normalizeModelAnalysis(model, input.content, input.fileName);
-      parserSource = 'google-ai-studio';
-    } else {
-      analysis=parseFallbackEmail(input.content,input.fileName);
-      parserSource = 'fallback';
-    }
-
-    const counter = db.collection('counters').doc('rooms');
-    let id = 'BR-0001';
-    await db.runTransaction(async tx => {
-      const snap = await tx.get(counter);
-      const n = (snap.data()?.next || 0) + 1;
-      tx.set(counter, {next: n});
-      id = `BR-${String(n).padStart(4, '0')}`;
-    });
+    const ip=String(req.headers['x-forwarded-for']||req.ip||'unknown').split(',')[0].trim();
+    if(!parseEmailLimiter.check(ip))throw fail('RATE_LIMITED','Too many parsing requests. Try again shortly.',429);
+    const input = z.object({content: z.string().trim().min(1).max(20_000), fileName: z.string().max(255).optional()}).parse(req.body);
+    const {analysis,parserSource}=await parseEmailWithFallback(input.content,input.fileName,readGoogleAiStudioApiKey());
+    // Parsing is stateless: it should work even before Firebase Admin is configured.
+    const id=`BR-${randomInt(100_000_000,1_000_000_000)}`;
     const key = generateCode();
 
     const parsed = {
@@ -412,7 +396,7 @@ app.post('/api/parseEmail', auth, freelancerOnly, async (req: Authed, res: Respo
   } catch (e) { next(e) }
 });
 
-const accessSchema = z.object({briefId: z.string().regex(/^BR-\d{4}$/), code: z.string().length(6)});
+const accessSchema = z.object({briefId: z.string().regex(/^BR-\d{4,9}$/), code: z.string().length(6)});
 const allowClientAttempt = new RateLimiter(5, 60_000).check.bind(new RateLimiter(5, 60_000));
 
 app.post('/api/client/access', async (req, res, next) => {
