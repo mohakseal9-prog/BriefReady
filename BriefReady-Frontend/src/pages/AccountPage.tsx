@@ -3,7 +3,6 @@ import {useNavigate} from 'react-router-dom';
 import {Settings,Trash2} from 'lucide-react';
 import {useAuth} from '../auth/AuthContext';
 import {useUIStore} from '../store/uiStore';
-import {useRoomStore} from '../store/roomStore';
 
 export function AccountPage(){
  const navigate=useNavigate();
@@ -19,7 +18,7 @@ export function AccountPage(){
   try{
    const uid=user?.uid;
    await deleteAccount();
-   if(uid){useUIStore.getState().removeOwnerBriefs(uid);useRoomStore.getState().removeOwnerRooms(uid)}
+   if(uid){useUIStore.getState().removeOwnerBriefs(uid)}
    localStorage.removeItem('briefready-account');
    navigate('/',{replace:true});
   }catch(error){
