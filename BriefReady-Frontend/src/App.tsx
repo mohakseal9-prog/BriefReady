@@ -15,6 +15,7 @@ import {SignInPage,SignUpPage,ForgotPasswordPage} from './pages/AuthPages';
 import {ClientBriefPage} from './pages/ClientBriefPage';
 import {ClientDashboardPage} from './pages/ClientDashboardPage';
 import {AccountPage} from './pages/AccountPage';
+import {ExplorePage} from './pages/ExplorePage';
 
 function RoutedApp(){
  const location=useLocation();
@@ -30,6 +31,7 @@ function RoutedApp(){
   <Route path="/brief/editor" element={<ProtectedRoute><WorkflowPage><BriefEditorPage/></WorkflowPage></ProtectedRoute>}/>
   <Route path="/brief/editor/:id" element={<ProtectedRoute><WorkflowPage><BriefEditorPage/></WorkflowPage></ProtectedRoute>}/>
   <Route path="/dashboard" element={<ProtectedRoute><DashboardPage/></ProtectedRoute>}/>
+  <Route path="/explore" element={<ProtectedRoute><WorkflowPage><ExplorePage/></WorkflowPage></ProtectedRoute>}/>
   <Route path="/segmentation" element={<ProtectedRoute><WorkflowPage><SegmentationReportPage/></WorkflowPage></ProtectedRoute>}/>
   <Route path="/settings" element={<Navigate to="/account" replace/>}/>
   <Route path="/account" element={<ProtectedRoute access="any"><AccountPage/></ProtectedRoute>}/>

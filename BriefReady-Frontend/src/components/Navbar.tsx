@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {Link,useLocation} from 'react-router-dom';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import {ArrowUpRight,BriefcaseBusiness,FilePlus2,LayoutDashboard,Menu,Settings,Sparkles,Users} from 'lucide-react';
+import {ArrowUpRight,BriefcaseBusiness,Compass,FilePlus2,LayoutDashboard,Menu,Settings,Sparkles,Users} from 'lucide-react';
 import {useAuth} from '../auth/AuthContext';
 import {UserMenuDropdown} from './UserMenuDropdown';
 
@@ -10,7 +10,7 @@ export function Navbar(){
  const switchWorkspace=(next:'Client'|'Freelancer')=>{setWorkspaceRole(next);window.location.assign(next==='Client'?'/client/dashboard':'/dashboard')};
  const compactPage=location.pathname.startsWith('/brief/editor')||location.pathname.startsWith('/client/brief')||['/email','/join'].includes(location.pathname);
  const compactHeader=['/account','/email','/join'].includes(location.pathname);const[mobileOpen,setMobileOpen]=useState(false);
- const freelancerLinks=[{to:'/email',label:'Brief builder',icon:FilePlus2},{to:'/brief',label:'Your briefs',icon:BriefcaseBusiness},{to:'/segmentation',label:'Clients',icon:Users},{to:'/dashboard',label:'Dashboard',icon:LayoutDashboard},{to:'/settings',label:'Settings',icon:Settings}];
+ const freelancerLinks=[{to:'/email',label:'Brief builder',icon:FilePlus2},{to:'/brief',label:'Your briefs',icon:BriefcaseBusiness},{to:'/segmentation',label:'Clients',icon:Users},{to:'/explore',label:'Explore',icon:Compass},{to:'/dashboard',label:'Dashboard',icon:LayoutDashboard},{to:'/settings',label:'Settings',icon:Settings}];
  const clientLinks=[{to:'/client/dashboard',label:'Client dashboard',icon:BriefcaseBusiness},{to:'/account',label:'Settings',icon:Settings}];
  const links=role==='Client'?clientLinks:freelancerLinks;
  const visibleLinks=compactHeader&&role!=='Client'?links.filter(link=>!['/email','/brief','/segmentation'].includes(link.to)):links;

@@ -30,12 +30,14 @@ app.use(cors({origin:(origin,cb)=>cb(null,!origin||allowedOrigins.has(origin))})
 app.use(express.json());
 const parseEmailLimiter=new RateLimiter(8,60_000);
 
-type Authed=Request&{uid?:string};
+type Authed=Request&{uid?:string;authorFirstName?:string};
 const auth=async(req:Authed,res:Response,next:NextFunction)=>{
   try{
     const token=req.headers.authorization?.replace(/^Bearer /,'');
     if(!token)throw new Error();
-    req.uid=(await getAuth().verifyIdToken(token)).uid;
+    const decoded=await getAuth().verifyIdToken(token);
+    req.uid=decoded.uid;
+    req.authorFirstName=decoded.name?.trim().split(/\s+/)[0]||decoded.email?.split('@')[0]||'Freelancer';
     next()
   }catch{
     res.status(401).json({error:{code:'UNAUTHENTICATED',message:'Authentication required.'}})
@@ -86,6 +88,132 @@ app.delete('/api/account',auth,async(req:Authed,res,next)=>{
 app.get('/api/account/export',auth,async(req:Authed,res,next)=>{
   try{
     res.json((await db.collection('users').doc(req.uid!).get()).data()||{})
+  }catch(e){next(e)}
+});
+
+const explorePostSchema=z.object({
+  title:z.string().trim().min(1).max(120),
+  category:z.string().trim().min(1).max(80),
+  emailText:z.string().trim().min(1).max(5000),
+  confirmed:z.literal(true)
+});
+const exploreCommentSchema=z.object({text:z.string().trim().min(1).max(500)});
+const timestampToIso=(value:unknown)=>{
+  if(value&&typeof value==='object'&&'toDate' in value){
+    const toDate=(value as {toDate?:()=>Date}).toDate;
+    if(typeof toDate==='function')return toDate.call(value).toISOString();
+  }
+  return typeof value==='string'?value:new Date().toISOString();
+};
+async function deleteExploreComments(postId:string){
+  const comments=db.collection('explorePosts').doc(postId).collection('comments');
+  while(true){
+    const snap=await comments.limit(400).get();
+    if(snap.empty)return;
+    const batch=db.batch();
+    snap.docs.forEach(doc=>batch.delete(doc.ref));
+    await batch.commit();
+  }
+}
+
+app.get('/api/explore',auth,freelancerOnly,async(req:Authed,res,next)=>{
+  try{
+    const input=z.object({cursor:z.string().optional()}).parse({cursor:typeof req.query.cursor==='string'?req.query.cursor:undefined});
+    let query=db.collection('explorePosts').orderBy('createdAt','desc');
+    if(input.cursor){
+      const cursor=await db.collection('explorePosts').doc(input.cursor).get();
+      if(!cursor.exists)throw fail('INVALID_CURSOR','The pagination cursor is invalid.',400);
+      query=query.startAfter(cursor);
+    }
+    const snap=await query.limit(20).get();
+    const posts=snap.docs.map(doc=>{
+      const data=doc.data();
+      return{
+        id:doc.id,
+        title:String(data.title||''),
+        category:String(data.category||''),
+        emailText:String(data.emailText||''),
+        authorFirstName:String(data.authorFirstName||'Freelancer'),
+        createdAt:timestampToIso(data.createdAt),
+        commentCount:Number(data.commentCount||0),
+        isMine:data.authorUid===req.uid
+      };
+    });
+    res.json({posts,nextCursor:snap.docs.length===20?snap.docs[snap.docs.length-1].id:undefined});
+  }catch(e){next(e)}
+});
+app.post('/api/explore',auth,freelancerOnly,async(req:Authed,res,next)=>{
+  try{
+    const input=explorePostSchema.parse(req.body);
+    const ref=await db.collection('explorePosts').add({
+      title:input.title,
+      category:input.category,
+      emailText:input.emailText,
+      authorUid:req.uid,
+      authorFirstName:req.authorFirstName||'Freelancer',
+      commentCount:0,
+      createdAt:FieldValue.serverTimestamp()
+    });
+    res.status(201).json({id:ref.id});
+  }catch(e){next(e)}
+});
+app.delete('/api/explore/:id',auth,freelancerOnly,async(req:Authed,res,next)=>{
+  try{
+    const postRef=db.collection('explorePosts').doc(String(req.params.id));
+    const post=await postRef.get();
+    if(!post.exists)throw fail('NOT_FOUND','Explore post not found.',404);
+    if(post.data()?.authorUid!==req.uid)throw fail('FORBIDDEN','You can only delete your own post.',403);
+    await deleteExploreComments(post.id);
+    await postRef.delete();
+    res.json({ok:true});
+  }catch(e){next(e)}
+});
+app.get('/api/explore/:id/comments',auth,freelancerOnly,async(req:Authed,res,next)=>{
+  try{
+    const postRef=db.collection('explorePosts').doc(String(req.params.id));
+    if(!(await postRef.get()).exists)throw fail('NOT_FOUND','Explore post not found.',404);
+    const snap=await postRef.collection('comments').orderBy('createdAt','asc').get();
+    res.json({comments:snap.docs.map(doc=>{
+      const data=doc.data();
+      return{
+        id:doc.id,
+        text:String(data.text||''),
+        authorFirstName:String(data.authorFirstName||'Freelancer'),
+        createdAt:timestampToIso(data.createdAt),
+        isMine:data.authorUid===req.uid
+      };
+    })});
+  }catch(e){next(e)}
+});
+app.post('/api/explore/:id/comments',auth,freelancerOnly,async(req:Authed,res,next)=>{
+  try{
+    const input=exploreCommentSchema.parse(req.body);
+    const postRef=db.collection('explorePosts').doc(String(req.params.id));
+    if(!(await postRef.get()).exists)throw fail('NOT_FOUND','Explore post not found.',404);
+    const ref=await postRef.collection('comments').add({
+      text:input.text,
+      authorUid:req.uid,
+      authorFirstName:req.authorFirstName||'Freelancer',
+      createdAt:FieldValue.serverTimestamp()
+    });
+    await postRef.update({commentCount:FieldValue.increment(1)});
+    res.status(201).json({id:ref.id});
+  }catch(e){next(e)}
+});
+app.delete('/api/explore/:id/comments/:commentId',auth,freelancerOnly,async(req:Authed,res,next)=>{
+  try{
+    const postRef=db.collection('explorePosts').doc(String(req.params.id));
+    const commentRef=postRef.collection('comments').doc(String(req.params.commentId));
+    await db.runTransaction(async transaction=>{
+      const post=await transaction.get(postRef);
+      const comment=await transaction.get(commentRef);
+      if(!post.exists)throw fail('NOT_FOUND','Explore post not found.',404);
+      if(!comment.exists)throw fail('NOT_FOUND','Comment not found.',404);
+      if(comment.data()?.authorUid!==req.uid)throw fail('FORBIDDEN','You can only delete your own comment.',403);
+      transaction.delete(commentRef);
+      transaction.update(postRef,{commentCount:FieldValue.increment(-1)});
+    });
+    res.json({ok:true});
   }catch(e){next(e)}
 });
 

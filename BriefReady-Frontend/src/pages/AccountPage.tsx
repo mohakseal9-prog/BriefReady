@@ -4,7 +4,6 @@ import {updateProfile} from 'firebase/auth';
 import {Settings,Trash2} from 'lucide-react';
 import {useAuth} from '../auth/AuthContext';
 import {useUIStore} from '../store/uiStore';
-import {useRoomStore} from '../store/roomStore';
 
 export function AccountPage(){
  const navigate=useNavigate();
@@ -41,8 +40,13 @@ export function AccountPage(){
   try{
    const uid=user?.uid;
    await deleteAccount();
+<<<<<<< HEAD
+   if(uid){useUIStore.getState().removeOwnerBriefs(uid)}
+   localStorage.removeItem('briefready-account');
+=======
    if(uid){useUIStore.getState().removeOwnerBriefs(uid);useRoomStore.getState().removeOwnerRooms(uid)}
    if(uid)localStorage.removeItem(`briefready-account:${uid}`);
+>>>>>>> 8a7fbeb46c3b934229bef0fe55fd3850717c9f3e
    navigate('/',{replace:true});
   }catch(error){
    setDeleteError(error instanceof Error?error.message:'Unable to delete this account. Please sign in again and retry.');
