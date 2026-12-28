@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "./node_modules/.bin/tsc --noEmit && ./node_modules/.bin/vite build",
     "test": "./node_modules/.bin/vitest run --exclude src/firestore.rules.test.ts",
-    "test:rules": "npx --yes firebase-tools emulators:exec --only firestore --project demo-briefready \"./node_modules/.bin/vitest run src/firestore.rules.test.ts\""
+    "test:rules": "npx --yes --package=firebase-tools firebase emulators:exec --only firestore --project demo-briefready \"./node_modules/.bin/vitest run src/firestore.rules.test.ts\""
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.6",

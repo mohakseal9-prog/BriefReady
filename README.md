@@ -35,7 +35,7 @@ npx firebase-tools emulators:start --project brief-ready-b480f --only auth,fires
 npm run dev -- --host 0.0.0.0
 ```
 
-Open `http://localhost:5173`. Vite proxies `/api` to the Functions emulator. If you use `firebase.local-test.json` instead, its Functions emulator is on port 5101; start Vite with `VITE_FUNCTIONS_EMULATOR_PORT=5101 npm run dev -- --host 0.0.0.0` so both ports match.
+Open `http://localhost:5173`. Vite proxies `/api` to the Functions emulator. Vite listens on `0.0.0.0` and allows common forwarded hostnames (`*.app.github.dev`, `*.gitpod.io`, and `*.devtunnels.ms`). For another forwarding provider, set `VITE_DEV_ALLOWED_HOSTS` to its exact host (comma-separated for multiple hosts). Add the forwarded hostname to Firebase Authentication → Settings → Authorized domains so Google sign-in can complete there. The Google provider asks Google to show its account chooser, including accounts signed in within that browser and a “Use another account” option. If you use `firebase.local-test.json` instead, its Functions emulator is on port 5101; start Vite with `VITE_FUNCTIONS_EMULATOR_PORT=5101 npm run dev -- --host 0.0.0.0` so both ports match.
 
 ## Vercel deployment
 

@@ -23,6 +23,10 @@ function hashEmail(email:string){
  return (hash>>>0).toString(16);
 }
 
+function pointLinesToText(value:string){
+ return value.split(/\r?\n/).map(line=>line.replace(/^\s*[•*-]\s*/, '').trim()).filter(Boolean).join('\n');
+}
+
 function highlightSegments(email:string,highlights:BriefFillHighlight[]){
  const sorted=[...highlights].sort((a,b)=>a.start-b.start);
  const segments:Array<{text:string;highlight?:BriefFillHighlight}>=[];
@@ -97,6 +101,8 @@ export function BriefEditorPage(){
      project:edited.Project??current.project,
      objective:edited.Objective??current.objective,
      audience:edited['Target audience']??current.audience,
+     deliverables:edited.Deliverables?pointLinesToText(edited.Deliverables):current.deliverables,
+     requirements:edited.Requirements?pointLinesToText(edited.Requirements):current.requirements,
      budget:edited.Budget??current.budget,
      timeline:edited.Timeline??current.timeline
     };

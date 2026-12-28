@@ -1,6 +1,6 @@
 import {useMemo,useState} from 'react';
 import {useNavigate} from 'react-router-dom';
-import {AlertCircle,ArrowRight,Check,Copy,Edit3,KeyRound,MessageCircle} from 'lucide-react';
+import {AlertCircle,ArrowRight,Check,Copy,Edit3,KeyRound,MessageCircle,Share2} from 'lucide-react';
 import {Button} from '../components/ui/Button';
 import {Card} from '../components/ui/Card';
 import {StatusChip} from '../components/ui/StatusChip';
@@ -22,6 +22,7 @@ const fieldAliases:Record<string,string[]>={
  Requirements:['requirements','requirement']
 };
 const normalizeField=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]/g,'');
+const pointText=(items:string[]|undefined,fallback:string|undefined)=>items?.length?items.map(item=>`• ${item}`).join('\n'):fallback||'';
 
 function fieldStatus(label:string,value:string,missing:string[]):'Confirmed'|'Unclear'{
  const missingLabels=new Set(missing.map(normalizeField));
@@ -50,9 +51,9 @@ export function SideBySideReviewPage(){
   'Target audience':request.targetAudience??'',
   Budget:request.budget??'',
   Timeline:request.timeline??'',
-  Deliverables:(request.deliverables??[]).join(', '),
-  Requirements:(request.requirements??[]).join(', '),
-  ...(parsed?.extractedData??{})
+  ...(parsed?.extractedData??{}),
+  Deliverables:pointText(request.deliverables,parsed?.extractedData?.Deliverables),
+  Requirements:pointText(request.requirements,parsed?.extractedData?.Requirements)
  });
  const[saved,setSaved]=useState(false);
  const parsedMissing=parsed?.missingInformation??request.missingInformation??[];
@@ -84,6 +85,7 @@ export function SideBySideReviewPage(){
    </div>
    <div className="flex flex-wrap gap-2">
     <Button variant="secondary" onClick={()=>navigate('/clarify/demo')} icon={<MessageCircle size={15}/>}>Request clarification</Button>
+    <Button variant="secondary" disabled={!request.originalEmail?.trim()} onClick={()=>navigate('/explore',{state:{shareDraft:{title:fields.Project||request.projectName,category:fields.Category||request.category,emailText:request.originalEmail,clientName:fields['Client name']||request.clientName}}})} icon={<Share2 size={15}/>}>Share email in Explore</Button>
     <Button onClick={()=>navigate('/brief/editor')} icon={<ArrowRight size={15}/>}>Continue to brief</Button>
    </div>
   </div>
@@ -123,9 +125,10 @@ export function SideBySideReviewPage(){
     <div className="space-y-1">
      {Object.entries(fields).map(([key,value])=>{
       const status=fieldStatus(key,value,stillMissing);
-      return <label key={key} className="grid grid-cols-[72px_minmax(0,1fr)_auto] items-center gap-2 border-b border-border/70 py-2">
-       <span className="text-xs font-semibold text-text">{key}</span>
-       <input aria-label={key} value={value} placeholder={status==='Unclear'?'Not found in email':''} onChange={event=>{setSaved(false);setFields(current=>({...current,[key]:event.target.value}))}} className="min-w-0 rounded-md border border-transparent bg-transparent px-2 py-2 text-sm text-text placeholder:text-muted/70 hover:border-border focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/20"/>
+      const multiline=['Objective','Target audience','Deliverables','Requirements'].includes(key);
+      return <label key={key} className={`grid grid-cols-[minmax(82px,.35fr)_minmax(0,1fr)_auto] items-start gap-2 border-b border-border/70 py-2 sm:grid-cols-[100px_minmax(0,1fr)_auto] ${multiline?'':'items-center'}`}>
+       <span className={`text-xs font-semibold text-text ${multiline?'pt-3':''}`}>{key}</span>
+       {multiline?<textarea aria-label={key} rows={Math.min(6,Math.max(3,value.split('\n').length+1))} value={value} placeholder={status==='Unclear'?'Not found in email':''} onChange={event=>{setSaved(false);setFields(current=>({...current,[key]:event.target.value}))}} className="min-w-0 resize-y rounded-md border border-transparent bg-transparent px-2 py-2 text-sm leading-5 text-text placeholder:text-muted/70 hover:border-border focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/20"/>:<input aria-label={key} value={value} placeholder={status==='Unclear'?'Not found in email':''} onChange={event=>{setSaved(false);setFields(current=>({...current,[key]:event.target.value}))}} className="min-w-0 rounded-md border border-transparent bg-transparent px-2 py-2 text-sm text-text placeholder:text-muted/70 hover:border-border focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/20"/>}
        <StatusChip status={status}/>
       </label>;
      })}

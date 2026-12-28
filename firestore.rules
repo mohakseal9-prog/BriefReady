@@ -1,10 +1,64 @@
-rules_version='2';
+rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /rooms/{roomId} {
-      allow read: if request.auth != null && resource.data.ownerUid == request.auth.uid;
-      allow write: if false;
+    function signedIn() {
+      return request.auth != null;
     }
+
+    function isOwner() {
+      return signedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    function isClient() {
+      return signedIn()
+        && 'clientUids' in resource.data
+        && resource.data.clientUids is list
+        && request.auth.uid in resource.data.clientUids;
+    }
+
+    function ownershipFieldsUnchanged() {
+      return request.resource.data.ownerUid == resource.data.ownerUid
+        && (
+          !('clientUids' in resource.data) && !('clientUids' in request.resource.data)
+          || ('clientUids' in resource.data
+            && 'clientUids' in request.resource.data
+            && request.resource.data.clientUids == resource.data.clientUids)
+        );
+    }
+
+    function lastEditorIsCaller() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastEditedBy'])
+        || request.resource.data.lastEditedBy == request.auth.uid;
+    }
+
+    match /rooms/{roomId} {
+      allow read: if isOwner() || isClient();
+
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.clientUids is list;
+
+      allow update: if ownershipFieldsUnchanged()
+        && lastEditorIsCaller()
+        && (
+          (isOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'freelancer', 'updatedAt', 'lastEditedBy', 'clientNotifications', 'status',
+            'questions', 'missingInformation', 'changeRequests', 'ownerDismissed', 'request'
+          ]))
+          || (isClient() && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'client', 'updatedAt', 'lastEditedBy', 'changeRequests', 'clientDismissed'
+          ]))
+        );
+
+      allow delete: if isOwner();
+    }
+
+    match /roomSecrets/{roomId} {
+      allow get: if signedIn()
+        && get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerUid == request.auth.uid;
+      allow list, create, update, delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
