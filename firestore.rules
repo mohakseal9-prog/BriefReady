@@ -1,6 +1,7 @@
 rules_version='2';
 service cloud.firestore {
   match /databases/{database}/documents {
+<<<<<<< HEAD
     function signedIn() { return request.auth != null; }
     function roomOwner() { return signedIn() && resource.data.ownerUid == request.auth.uid; }
     function roomClient() { return signedIn() && request.auth.uid in resource.data.clientUids; }
@@ -36,6 +37,12 @@ service cloud.firestore {
       allow read, write: if signedIn() && request.auth.uid == uid;
     }
 
+=======
+    match /rooms/{roomId} {
+      allow read: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+      allow write: if false;
+    }
+>>>>>>> 8a7fbeb46c3b934229bef0fe55fd3850717c9f3e
     match /{document=**} {
       allow read, write: if false;
     }

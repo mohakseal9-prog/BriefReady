@@ -1,84 +1,84 @@
 # BriefReady
 
-BriefReady turns a client email into a structured project brief and follow-up questions. The frontend is in `BriefReady-Frontend/`; Firebase Functions and Firestore rules are at the repository root and in `functions/`.
+Live app: [briefready-black.vercel.app](https://briefready-black.vercel.app)
 
-## Clone and install
+BriefReady turns a client email into a project brief, lets the freelancer ask for missing details, and gives the client a project dashboard for questions and messages.
+
+## Project layout
+
+- `BriefReady-Frontend/`: React, TypeScript, and Vite app. Vercel hosts this static frontend.
+- `functions/`: shared Express API and email parsers. The same API runs in the Vercel Function under `api/` or can be deployed to Firebase Functions.
+- `firestore.rules`: Firestore rules for owner-only freelancer room reads. The Functions API uses Firebase Admin for server-side room updates.
+
+## Local setup
+
+Use Node.js 24 for frontend builds and Functions development and deployment. The frontend and Functions package files pin this supported runtime so Vercel does not select a newer default unexpectedly.
+
+Install dependencies in both project folders:
 
 ```bash
-git clone https://github.com/mohakseal9-prog/BriefReady.git
-cd BriefReady/BriefReady-Frontend
-cp .env.example .env
-npm ci
+cd functions && npm ci
+cd ../BriefReady-Frontend && npm ci
 ```
 
-The Firebase browser configuration is prefilled for the BriefReady Firebase project. Firebase web API keys are public client configuration; restrict the key in Google Cloud and protect data with Firebase Authentication and Firestore rules. If you are using your own Firebase project, replace the full configuration in `BriefReady-Frontend/.env` with that project's web app values.
+Copy `BriefReady-Frontend/.env.example` to `BriefReady-Frontend/.env` and fill in the Firebase web app settings from Firebase Console → Project settings → Your apps. These `VITE_` values are public browser configuration; never put private service-account credentials or AI provider keys in the frontend environment.
 
-Install the Functions dependencies in a second terminal:
+Copy `functions/.env.example` to `functions/.env`. For local AI calls, set `GOOGLE_AI_STUDIO_API_KEY` there, or use Firebase's local secret file `functions/.secret.local`. The parser automatically uses its deterministic fallback when the AI key is missing, the quota returns 429, the provider is unavailable, or the model response is invalid.
+
+The default local setup uses Firebase emulator ports in `firebase.json`:
 
 ```bash
-cd BriefReady/functions
-cp .env.example .env
-npm ci
+# From the repository root
+npx firebase-tools emulators:start --project brief-ready-b480f --only auth,firestore,functions
+
+# From BriefReady-Frontend, in another terminal
+npm run dev -- --host 0.0.0.0
 ```
 
-For local Qwen inference, create `functions/.secret.local` and set your own Hugging Face token:
+Open `http://localhost:5173`. Vite proxies `/api` to the Functions emulator. If you use `firebase.local-test.json` instead, its Functions emulator is on port 5101; start Vite with `VITE_FUNCTIONS_EMULATOR_PORT=5101 npm run dev -- --host 0.0.0.0` so both ports match.
+
+## Vercel deployment
+
+Use the repository root (`.`) as the Vercel Root Directory. The root `vercel.json` builds the shared API and Vite frontend, publishes `BriefReady-Frontend/dist`, routes `/api/*` to the Node.js Function, and serves the SPA on nested routes.
+
+The frontend needs these Vercel environment variables in **Production** (and in **Preview** if preview deployments should work):
 
 ```dotenv
-HF_TOKEN=hf_your_inference_token
+VITE_FIREBASE_API_KEY=<Firebase web app API key>
+VITE_FIREBASE_AUTH_DOMAIN=<Firebase auth domain>
+VITE_FIREBASE_PROJECT_ID=<Firebase project ID>
+VITE_FIREBASE_STORAGE_BUCKET=<Firebase storage bucket>
+VITE_FIREBASE_MESSAGING_SENDER_ID=<Firebase messaging sender ID>
+VITE_FIREBASE_APP_ID=<Firebase web app ID>
+VITE_FIREBASE_MEASUREMENT_ID=<Firebase measurement ID, if available>
+VITE_API_BASE_URL=
+VITE_USE_FIREBASE_EMULATORS=false
 ```
 
-The token must have Hugging Face **Inference Providers** permission. `functions/.secret.local` is ignored by Git. Never put the token in the frontend `.env`, a `VITE_*` variable, or a committed file. Without a valid token, BriefReady uses its built-in fallback parser; the Qwen connection will not be active.
+Keep `VITE_FIREBASE_PROJECT_ID` set to the existing project `brief-ready-b480f` and use its existing web app configuration so existing Auth accounts remain available. Leave `VITE_API_BASE_URL` blank; browser requests then go to same-origin `/api/*` routes.
 
-To use automatic client email invitations, add a Resend key to the same `functions/.secret.local` file and set a verified sender in `functions/.env`:
+Add these private Vercel Production environment variables for the API Function (add Preview too if needed):
 
 ```dotenv
-RESEND_API_KEY=re_your_resend_key
-BRIEFREADY_FROM_EMAIL="BriefReady <briefs@your-verified-domain.example>"
-CLIENT_APP_URL=http://localhost:5173
+FIREBASE_PROJECT_ID=brief-ready-b480f
+FIREBASE_SERVICE_ACCOUNT_JSON=<service account JSON for brief-ready-b480f>
+GOOGLE_AI_STUDIO_API_KEY=<Google AI Studio key>
+GEMINI_MODEL=gemini-3.5-flash-lite
+CLIENT_APP_URL=https://<your-production-domain>
+ALLOWED_ORIGINS=https://<your-production-domain>
 ```
 
-Email invitations are optional. If Resend is not configured, a signed-in freelancer can share the room ID and access key manually.
+Create/download a service account key with access to the existing project's Firestore and Firebase Auth Admin APIs, then paste its complete JSON into Vercel's encrypted environment variable field. Never put it in source control or a `VITE_` variable. This is needed because the Vercel Function runs outside Google Cloud. Set `RESEND_API_KEY` and `BRIEFREADY_FROM_EMAIL` only if outbound invitation and notification emails are required. For previews, add each origin to `ALLOWED_ORIGINS` as a comma-separated exact origin without trailing slashes.
 
-## Run locally
+Vercel Hobby includes serverless functions with a 300 second maximum duration and base function usage; usage limits apply. See [Vercel's Hobby plan](https://vercel.com/docs/plans/hobby) for current quotas. Vercel environment variable changes apply to new deployments, so redeploy after changing them.
 
-Start the Firebase emulators from the repository root:
+Also add the production Vercel domain to Firebase Authentication → Settings → Authorized domains. Add preview domains there too if you need Firebase sign-in on preview deployments. Cloud Functions for Firebase deployment requires the Firebase project to be on the Blaze plan.
+
+## Checks
 
 ```bash
-npx firebase-tools emulators:start --project brief-ready-b480f --only functions,firestore
+cd functions && npm run build && npm test
+cd ../BriefReady-Frontend && npm run build && npm test
 ```
 
-In another terminal, start the frontend:
-
-```bash
-cd BriefReady-Frontend
-npm run dev
-```
-
-Open `http://localhost:5173/email`, paste a client email, or choose **Load sample email**, then click **Parse email**. The Vite development server proxies `/api` to the local Firebase Functions emulator.
-
-Firebase Authentication email/password sign-in must be enabled in the Firebase console. For a different Firebase project, also update the project ID used by `firebase.json`, the frontend `.env`, and `functions/.env`.
-
-## Pipeline overview
-
-1. The frontend sends the email to `POST /api/parseEmail`.
-2. The Functions API calls Hugging Face's OpenAI-compatible chat endpoint with `Qwen/Qwen3-4B-Instruct-2507` when `HF_TOKEN` is available.
-3. The backend validates and normalizes the model JSON. If the token, provider, request, or model response fails validation, the deterministic backend parser handles the email. If the API is unreachable, a browser-side fallback keeps local parsing available.
-4. The review screen shows extracted data, missing fields, and follow-up questions.
-5. When the freelancer is signed in, the room is saved to Firestore. The client enters the room ID and access key at `/join` and sees the brief and questions.
-6. Client accounts can open shared rooms and answer the follow-up questions, but cannot open freelancer brief creation, editing, dashboard, or segmentation routes. The API enforces the freelancer role for brief and room management too.
-7. Client answers fill in the corresponding missing brief fields, remove answered questions, and save the updated brief and activity to Firestore. The freelancer dashboard refreshes those updates; if Resend is configured, the freelancer also receives an email.
-8. If Resend is configured, the backend emails the client the questions and room access details. Otherwise, the freelancer shares the credentials manually.
-
-For the exact API request, output format, setup details, and current limitations, see [`functions/README.md`](functions/README.md).
-
-## Validate
-
-```bash
-cd functions
-npm run build
-npm test
-cd ../BriefReady-Frontend
-npm run build
-```
-
-No secrets are included in the repository. Each clone needs its own Hugging Face token to activate Qwen inference and its own Resend configuration for email delivery.
+The Functions tests include fallback and AI failure handling, timeline question selection, and mapping client timeline answers back into the saved brief.

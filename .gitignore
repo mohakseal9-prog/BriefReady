@@ -6,3 +6,4 @@ lib/
 !.env.example
 functions/.secret.local
 firestore-debug.log
+.vercel
