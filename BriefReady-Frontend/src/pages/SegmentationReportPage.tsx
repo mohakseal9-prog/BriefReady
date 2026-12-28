@@ -18,7 +18,7 @@ export function SegmentationReportPage(){
   {key:'category',label:'CATEGORY'},
   {key:'status',label:'STATUS',render:(row:Request)=><StatusChip status={row.status}/>},
   {key:'createdAt',label:'DATE ADDED'},
-  {key:'email',label:'SOURCE EMAIL',render:(row:Request)=><button type="button" onClick={()=>setSelected(row)} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-[10px] font-semibold text-blue transition hover:border-teal hover:bg-teal/5 hover:text-teal"><Mail size={13}/>View email</button>}
+  {key:'email',label:'SOURCE EMAIL',render:(row:Request)=><button type="button" onClick={()=>setSelected(row)} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-[10px] font-semibold text-blue transition hover:border-teal hover:bg-teal/5 hover:text-tealink"><Mail size={13}/>View email</button>}
  ];
  const exportCsv=()=>{const csv=['Client,Company,Project,Category,Status',...visible.map(row=>[row.clientName,row.company,row.projectName,row.category,row.status].map(value=>`"${String(value).replace(/"/g,'""')}"`).join(','))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='briefready-segments.csv';link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000)};
  return <div className="mx-auto max-w-6xl"><div className="mb-7"><p className="mb-2 text-[10px] font-bold uppercase tracking-[.15em] text-teal">ORGANIZE YOUR PIPELINE</p><h1 className="font-heading text-3xl font-semibold text-navy">Client segments</h1><p className="mt-2 text-sm text-muted">Group requests by category and inspect the original message behind every brief.</p></div>

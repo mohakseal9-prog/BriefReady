@@ -126,11 +126,11 @@ function PostCard({post}:{post:ExplorePost}){
  };
  return <Card className="p-5 sm:p-6">
   <div className="flex items-start justify-between gap-4">
-   <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-teal">{post.category}</p><h2 className="mt-2 font-heading text-xl font-semibold text-navy">{post.title}</h2><p className="mt-1 text-xs text-muted">Shared by {post.authorFirstName} · {formatDate(post.createdAt)}</p></div>
+   <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-tealink">{post.category}</p><h2 className="mt-2 font-heading text-xl font-semibold text-navy">{post.title}</h2><p className="mt-1 text-xs text-muted">Shared by {post.authorFirstName} · {formatDate(post.createdAt)}</p></div>
    {post.isMine&&<button type="button" disabled={deletePost.isPending} onClick={()=>{if(window.confirm('Delete this shared email?'))deletePost.mutate()}} className="text-xs font-semibold text-muted hover:text-red-600">{deletePost.isPending?'Deleting…':'Delete'}</button>}
   </div>
   <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-text">{post.emailText}</p>
-  <button type="button" aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)} className="mt-5 text-sm font-semibold text-teal">{expanded?'Hide comments':'Comments'} ({post.commentCount})</button>
+  <button type="button" aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)} className="mt-5 text-sm font-semibold text-tealink">{expanded?'Hide comments':'Comments'} ({post.commentCount})</button>
   {expanded&&<div className="mt-4 border-t border-border pt-4">
    {comments.isPending&&<p className="text-sm text-muted">Loading comments…</p>}
    {comments.isError&&<p role="alert" className="text-sm text-red-600">Unable to load comments.</p>}
@@ -165,7 +165,7 @@ export function ExplorePage(){
  const posts=feed.data?.pages.flatMap(page=>page.posts)||[];
  return <div className="mx-auto max-w-5xl">
   <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-   <div><p className="mb-2 text-[10px] font-bold uppercase tracking-[.15em] text-teal">FREELANCER EXCHANGE</p><h1 className="font-heading text-3xl font-semibold text-navy">Explore</h1><p className="mt-2 text-sm text-muted">Learn from emails freelancers chose to share.</p></div>
+   <div><p className="mb-2 text-[10px] font-bold uppercase tracking-[.15em] text-tealink">FREELANCER EXCHANGE</p><h1 className="font-heading text-3xl font-semibold text-navy">Explore</h1><p className="mt-2 text-sm text-muted">Learn from emails freelancers chose to share.</p></div>
    <Button type="button" onClick={()=>setShareOpen(value=>!value)}>{shareOpen?'Close share form':'Share an email'}</Button>
   </div>
   {shareOpen&&<ShareForm onClose={()=>setShareOpen(false)}/>}

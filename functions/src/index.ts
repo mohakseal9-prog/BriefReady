@@ -499,7 +499,7 @@ app.post('/api/rooms/:id/questions', auth, freelancerOnly, async (req: Authed, r
   }catch(e){next(e)}
 });
 
-app.post('/api/parseEmail', async (req: Request, res: Response, next: NextFunction) => {
+app.post('/api/parseEmail', auth, freelancerOnly, async (req: Authed, res: Response, next: NextFunction) => {
   try {
     const ip=String(req.headers['x-forwarded-for']||req.ip||'unknown').split(',')[0].trim();
     if(!parseEmailLimiter.check(ip))throw fail('RATE_LIMITED','Too many parsing requests. Try again shortly.',429);
