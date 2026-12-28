@@ -15,6 +15,7 @@ import {SignInPage,SignUpPage,ForgotPasswordPage} from './pages/AuthPages';
 import {ClientBriefPage} from './pages/ClientBriefPage';
 import {ClientDashboardPage} from './pages/ClientDashboardPage';
 import {AccountPage} from './pages/AccountPage';
+import {ExplorePage} from './pages/ExplorePage';
 
 function RoutedApp(){
  const location=useLocation();
@@ -22,11 +23,7 @@ function RoutedApp(){
  return <>{!clientPage&&<Navbar/>}<Routes>
   <Route path="/" element={<HomePage/>}/>
   <Route path="/signin" element={<SignInPage/>}/><Route path="/signup" element={<SignUpPage/>}/><Route path="/forgot-password" element={<ForgotPasswordPage/>}/>
-<<<<<<< HEAD
-  <Route path="/join" element={<JoinPage/>}/><Route path="/client/brief/:id" element={<ProtectedRoute><ClientBriefPage/></ProtectedRoute>}/>
-=======
   <Route path="/join" element={<ProtectedRoute access="client"><Navigate to="/client/dashboard" replace/></ProtectedRoute>}/><Route path="/client/dashboard" element={<ProtectedRoute access="client"><ClientDashboardPage/></ProtectedRoute>}/><Route path="/client/brief/:id" element={<ProtectedRoute access="client"><ClientBriefPage/></ProtectedRoute>}/>
->>>>>>> 8a7fbeb46c3b934229bef0fe55fd3850717c9f3e
   <Route path="/email" element={<ProtectedRoute><WorkflowPage><EmailInputPage/></WorkflowPage></ProtectedRoute>}/>
   <Route path="/analysis" element={<ProtectedRoute><WorkflowPage><AnalysisProgressPage/></WorkflowPage></ProtectedRoute>}/>
   <Route path="/review" element={<ProtectedRoute><WorkflowPage><SideBySideReviewPage/></WorkflowPage></ProtectedRoute>}/>
@@ -34,6 +31,7 @@ function RoutedApp(){
   <Route path="/brief/editor" element={<ProtectedRoute><WorkflowPage><BriefEditorPage/></WorkflowPage></ProtectedRoute>}/>
   <Route path="/brief/editor/:id" element={<ProtectedRoute><WorkflowPage><BriefEditorPage/></WorkflowPage></ProtectedRoute>}/>
   <Route path="/dashboard" element={<ProtectedRoute><DashboardPage/></ProtectedRoute>}/>
+  <Route path="/explore" element={<ProtectedRoute><WorkflowPage><ExplorePage/></WorkflowPage></ProtectedRoute>}/>
   <Route path="/segmentation" element={<ProtectedRoute><WorkflowPage><SegmentationReportPage/></WorkflowPage></ProtectedRoute>}/>
   <Route path="/settings" element={<Navigate to="/account" replace/>}/>
   <Route path="/account" element={<ProtectedRoute access="any"><AccountPage/></ProtectedRoute>}/>

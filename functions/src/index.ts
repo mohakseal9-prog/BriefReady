@@ -1,242 +1,4 @@
 import express,{NextFunction,Request,Response} from 'express';
-<<<<<<< HEAD
-import cors from 'cors';
-import helmet from 'helmet';
-import {randomInt} from 'crypto';
-import {z} from 'zod';
-import {initializeApp,applicationDefault} from 'firebase-admin/app';
-import {getAuth} from 'firebase-admin/auth';
-import {getFirestore,FieldValue} from 'firebase-admin/firestore';
-import {onRequest} from 'firebase-functions/v2/https';
-import {accessDenied,checkAccessLimit,generateCode,RateLimiter,verifyRoomAccess} from './security';
-
-initializeApp({credential:applicationDefault()});
-const db=getFirestore();
-const app=express();
-app.use(helmet());
-app.use(cors({origin:(origin,cb)=>cb(null,!origin||['http://localhost:5173','http://localhost:5199'].includes(origin))}));
-app.use(express.json());
-
-type Authed=Request&{uid?:string};
-const auth=async(req:Authed,res:Response,next:NextFunction)=>{
- try{
-  const token=req.headers.authorization?.replace(/^Bearer /,'');
-  if(!token)throw new Error();
-  req.uid=(await getAuth().verifyIdToken(token)).uid;
-  next();
- }catch{
-  res.status(401).json({error:{code:'UNAUTHENTICATED',message:'Authentication required.'}});
- }
-};
-const fail=(code:string,message:string,status=400)=>Object.assign(new Error(message),{code,status});
-
-const accountSchema=z.object({role:z.enum(['Freelancer','Agency']).optional()});
-app.get('/api/health',(_,res)=>res.json({ok:true}));
-app.post('/api/account/bootstrap',auth,async(req:Authed,res,next)=>{
- try{
-  const input=accountSchema.parse(req.body);
-  await db.collection('users').doc(req.uid!).set({role:input.role||'Freelancer',createdAt:FieldValue.serverTimestamp()},{merge:true});
-  res.json({ok:true});
- }catch(e){next(e)}
-});
-app.get('/api/account',auth,async(req:Authed,res,next)=>{
- try{res.json((await db.collection('users').doc(req.uid!).get()).data()||{})}catch(e){next(e)}
-});
-app.patch('/api/account',auth,async(req:Authed,res,next)=>{
- try{await db.collection('users').doc(req.uid!).set(req.body,{merge:true});res.json({ok:true})}catch(e){next(e)}
-});
-app.delete('/api/account',auth,async(req:Authed,res,next)=>{
- try{await db.collection('users').doc(req.uid!).delete();await getAuth().deleteUser(req.uid!);res.json({ok:true})}catch(e){next(e)}
-});
-app.get('/api/account/export',auth,async(req:Authed,res,next)=>{
- try{res.json((await db.collection('users').doc(req.uid!).get()).data()||{})}catch(e){next(e)}
-});
-
-const questionSchema=z.object({
- id:z.string(),
- priority:z.enum(['P0','P1','P2']),
- question:z.string(),
- reason:z.string(),
- category:z.string().optional(),
- options:z.array(z.string()).optional()
-});
-const roomInputSchema=z.object({
- parsed:z.object({
-  request:z.object({
-   id:z.string().optional(),
-   clientName:z.string(),
-   clientEmail:z.string(),
-   company:z.string(),
-   projectName:z.string(),
-   category:z.string(),
-   status:z.string(),
-   createdAt:z.string(),
-   budget:z.string().optional(),
-   timeline:z.string().optional(),
-   objective:z.string().optional(),
-   deliverables:z.array(z.string()).optional(),
-   requirements:z.array(z.string()).optional(),
-   originalEmail:z.string().optional(),
-   missingInformation:z.array(z.string()).optional()
-  }),
-  extractedData:z.record(z.string()).optional(),
-  missingInformation:z.array(z.string()),
-  confidence:z.number().optional(),
-  questions:z.array(questionSchema)
- })
-});
-
-class RoomIdCollision extends Error{}
-async function createRoom(room:Record<string,unknown>,key:string){
- for(let attempt=0;attempt<10;attempt++){
-  const id=`BR-${randomInt(1000,10000)}`;
-  try{
-   await db.runTransaction(async transaction=>{
-    const roomRef=db.collection('rooms').doc(id);
-    const existing=await transaction.get(roomRef);
-    if(existing.exists)throw new RoomIdCollision();
-    transaction.set(roomRef,{...room,updatedAt:FieldValue.serverTimestamp()});
-    transaction.set(db.collection('roomSecrets').doc(id),{key});
-   });
-   return id;
-  }catch(error){
-   if(error instanceof RoomIdCollision)continue;
-   throw error;
-  }
- }
- throw fail('ROOM_CREATE_FAILED','Unable to create a project room.',500);
-}
-
-app.post('/api/rooms',auth,async(req:Authed,res,next)=>{
- try{
-  const input=roomInputSchema.parse(req.body);
-  const parsed=input.parsed;
-  const request=parsed.request;
-  const extracted=parsed.extractedData||{};
-  const key=generateCode();
-  const id=await createRoom({
-   ownerUid:req.uid,
-   clientUids:[],
-   status:'draft',
-   lastEditedBy:req.uid,
-   request:{
-    originalEmail:request.originalEmail||'',
-    category:request.category||'General',
-    clientEmail:request.clientEmail||''
-   },
-   questions:parsed.questions,
-   missingInformation:parsed.missingInformation,
-   freelancer:{
-    projectName:request.projectName||'Untitled project',
-    objective:request.objective||'',
-    deliverables:request.deliverables||[],
-    requirements:request.requirements||[],
-    timeline:request.timeline||'',
-    quote:request.budget||'',
-    notes:''
-   },
-   client:{
-    name:request.clientName||'',
-    company:request.company||'',
-    contactEmail:request.clientEmail||'',
-    audience:extracted['Target audience']||extracted.Audience||'',
-    brandAssets:'',
-    references:'',
-    approver:'',
-    notes:'',
-    answers:{}
-   },
-   changeRequests:[],
-   clientNotifications:[],
-   ownerDismissed:[],
-   clientDismissed:[]
-  },key);
-  res.status(201).json({id,key});
- }catch(e){next(e)}
-});
-
-const accessLimiter=new RateLimiter(5,10*60*1000);
-const accessSchema=z.object({id:z.string().regex(/^BR-\d{4}$/),key:z.string().length(6)});
-app.post('/api/client/access',auth,async(req:Authed,res,next)=>{
- const ip=req.ip||req.socket.remoteAddress||'unknown';
- const requestedId=typeof req.body?.id==='string'?req.body.id:'invalid';
- try{
-  checkAccessLimit(accessLimiter,`${ip}:${requestedId}`);
-  const input=accessSchema.parse(req.body);
-  const [roomSnap,secretSnap]=await Promise.all([
-   db.collection('rooms').doc(input.id).get(),
-   db.collection('roomSecrets').doc(input.id).get()
-  ]);
-  if(!roomSnap.exists||!secretSnap.exists)throw accessDenied(403);
-  const secret=secretSnap.data()?.key;
-  verifyRoomAccess(input.key,typeof secret==='string'?secret:undefined);
-  await db.collection('rooms').doc(input.id).update({
-   clientUids:FieldValue.arrayUnion(req.uid),
-   updatedAt:FieldValue.serverTimestamp(),
-   lastEditedBy:req.uid
-  });
-  res.json({id:input.id});
- }catch(e){
-  if(e instanceof z.ZodError)next(accessDenied(403));
-  else next(e);
- }
-});
-
-const briefSchema=z.object({title:z.string().min(1),objective:z.string().optional(),deliverables:z.array(z.string()).optional(),timeline:z.string().optional(),status:z.string().optional()});
-app.get('/api/briefs',auth,async(req:Authed,res,next)=>{
- try{const snap=await db.collection('briefs').where('ownerUid','==',req.uid).get();res.json(snap.docs.map(d=>({id:d.id,...d.data()})))}catch(e){next(e)}
-});
-app.post('/api/briefs',auth,async(req:Authed,res,next)=>{
- try{
-  const input=briefSchema.parse(req.body);
-  const counter=db.collection('counters').doc('briefs');
-  let id='BR-0001';
-  await db.runTransaction(async tx=>{
-   const snap=await tx.get(counter);
-   const n=(snap.data()?.next||0)+1;
-   tx.set(counter,{next:n});
-   id=`BR-${String(n).padStart(4,'0')}`;
-  });
-  await db.collection('briefs').doc(id).set({...input,ownerUid:req.uid,createdAt:FieldValue.serverTimestamp()});
-  res.status(201).json({id});
- }catch(e){next(e)}
-});
-app.get('/api/briefs/:id',auth,async(req:Authed,res,next)=>{
- try{
-  const d=await db.collection('briefs').doc(String(req.params.id)).get();
-  if(!d.exists||d.data()?.ownerUid!==req.uid)throw fail('NOT_FOUND','Brief not found.',404);
-  res.json({id:d.id,...d.data()});
- }catch(e){next(e)}
-});
-app.patch('/api/briefs/:id',auth,async(req:Authed,res,next)=>{
- try{const input=briefSchema.partial().parse(req.body);await db.collection('briefs').doc(String(req.params.id)).update(input);res.json({ok:true})}catch(e){next(e)}
-});
-app.delete('/api/briefs/:id',auth,async(req:Authed,res,next)=>{
- try{await db.collection('briefs').doc(String(req.params.id)).delete();res.json({ok:true})}catch(e){next(e)}
-});
-
-app.get('/api/requests',auth,async(req:Authed,res,next)=>{
- try{const snap=await db.collection('requests').where('ownerUid','==',req.uid).get();res.json(snap.docs.map(d=>({id:d.id,...d.data()})))}catch(e){next(e)}
-});
-app.post('/api/requests',auth,async(req:Authed,res,next)=>{
- try{const input=z.object({content:z.string(),fileName:z.string().optional()}).parse(req.body);const ref=await db.collection('requests').add({...input,ownerUid:req.uid,createdAt:FieldValue.serverTimestamp()});res.status(201).json({id:ref.id})}catch(e){next(e)}
-});
-app.post('/api/parseEmail',auth,async(req:Authed,res,next)=>{
- try{const input=z.object({content:z.string().min(1),fileName:z.string().optional()}).parse(req.body);res.json({title:'Project brief',objective:'',deliverables:[],missingInfo:['Objective','Deliverables']})}catch(e){next(e)}
-});
-app.post('/api/clarify/:token',async(req,res,next)=>{
- try{const input=z.object({answer:z.string().min(1)}).parse(req.body);await db.collection('clarifications').add({token:req.params.token,...input,createdAt:FieldValue.serverTimestamp()});res.json({ok:true})}catch(e){next(e)}
-});
-
-app.use((err:unknown,_req:Request,res:Response,_next:NextFunction)=>{
- const e=err as Error&{code?:string;status?:number};
- console.error(e);
- if(e instanceof z.ZodError)return res.status(400).json({error:{code:'VALIDATION_ERROR',message:e.errors[0]?.message||'Invalid input.'}});
- res.status(e.status||500).json({error:{code:e.code||'INTERNAL_ERROR',message:e.code==='ACCESS_DENIED'?'Unable to open this room.':e.status===400?e.message:'Something went wrong.'}});
-});
-
-export const api=onRequest({cors:true},app);
-=======
 import cors from 'cors';import helmet from 'helmet';import {z} from 'zod';
 import {randomInt} from 'node:crypto';
 import {initializeApp,applicationDefault,cert} from 'firebase-admin/app';
@@ -268,12 +30,14 @@ app.use(cors({origin:(origin,cb)=>cb(null,!origin||allowedOrigins.has(origin))})
 app.use(express.json());
 const parseEmailLimiter=new RateLimiter(8,60_000);
 
-type Authed=Request&{uid?:string};
+type Authed=Request&{uid?:string;authorFirstName?:string};
 const auth=async(req:Authed,res:Response,next:NextFunction)=>{
   try{
     const token=req.headers.authorization?.replace(/^Bearer /,'');
     if(!token)throw new Error();
-    req.uid=(await getAuth().verifyIdToken(token)).uid;
+    const decoded=await getAuth().verifyIdToken(token);
+    req.uid=decoded.uid;
+    req.authorFirstName=decoded.name?.trim().split(/\s+/)[0]||decoded.email?.split('@')[0]||'Freelancer';
     next()
   }catch{
     res.status(401).json({error:{code:'UNAUTHENTICATED',message:'Authentication required.'}})
@@ -324,6 +88,132 @@ app.delete('/api/account',auth,async(req:Authed,res,next)=>{
 app.get('/api/account/export',auth,async(req:Authed,res,next)=>{
   try{
     res.json((await db.collection('users').doc(req.uid!).get()).data()||{})
+  }catch(e){next(e)}
+});
+
+const explorePostSchema=z.object({
+  title:z.string().trim().min(1).max(120),
+  category:z.string().trim().min(1).max(80),
+  emailText:z.string().trim().min(1).max(5000),
+  confirmed:z.literal(true)
+});
+const exploreCommentSchema=z.object({text:z.string().trim().min(1).max(500)});
+const timestampToIso=(value:unknown)=>{
+  if(value&&typeof value==='object'&&'toDate' in value){
+    const toDate=(value as {toDate?:()=>Date}).toDate;
+    if(typeof toDate==='function')return toDate.call(value).toISOString();
+  }
+  return typeof value==='string'?value:new Date().toISOString();
+};
+async function deleteExploreComments(postId:string){
+  const comments=db.collection('explorePosts').doc(postId).collection('comments');
+  while(true){
+    const snap=await comments.limit(400).get();
+    if(snap.empty)return;
+    const batch=db.batch();
+    snap.docs.forEach(doc=>batch.delete(doc.ref));
+    await batch.commit();
+  }
+}
+
+app.get('/api/explore',auth,freelancerOnly,async(req:Authed,res,next)=>{
+  try{
+    const input=z.object({cursor:z.string().optional()}).parse({cursor:typeof req.query.cursor==='string'?req.query.cursor:undefined});
+    let query=db.collection('explorePosts').orderBy('createdAt','desc');
+    if(input.cursor){
+      const cursor=await db.collection('explorePosts').doc(input.cursor).get();
+      if(!cursor.exists)throw fail('INVALID_CURSOR','The pagination cursor is invalid.',400);
+      query=query.startAfter(cursor);
+    }
+    const snap=await query.limit(20).get();
+    const posts=snap.docs.map(doc=>{
+      const data=doc.data();
+      return{
+        id:doc.id,
+        title:String(data.title||''),
+        category:String(data.category||''),
+        emailText:String(data.emailText||''),
+        authorFirstName:String(data.authorFirstName||'Freelancer'),
+        createdAt:timestampToIso(data.createdAt),
+        commentCount:Number(data.commentCount||0),
+        isMine:data.authorUid===req.uid
+      };
+    });
+    res.json({posts,nextCursor:snap.docs.length===20?snap.docs[snap.docs.length-1].id:undefined});
+  }catch(e){next(e)}
+});
+app.post('/api/explore',auth,freelancerOnly,async(req:Authed,res,next)=>{
+  try{
+    const input=explorePostSchema.parse(req.body);
+    const ref=await db.collection('explorePosts').add({
+      title:input.title,
+      category:input.category,
+      emailText:input.emailText,
+      authorUid:req.uid,
+      authorFirstName:req.authorFirstName||'Freelancer',
+      commentCount:0,
+      createdAt:FieldValue.serverTimestamp()
+    });
+    res.status(201).json({id:ref.id});
+  }catch(e){next(e)}
+});
+app.delete('/api/explore/:id',auth,freelancerOnly,async(req:Authed,res,next)=>{
+  try{
+    const postRef=db.collection('explorePosts').doc(String(req.params.id));
+    const post=await postRef.get();
+    if(!post.exists)throw fail('NOT_FOUND','Explore post not found.',404);
+    if(post.data()?.authorUid!==req.uid)throw fail('FORBIDDEN','You can only delete your own post.',403);
+    await deleteExploreComments(post.id);
+    await postRef.delete();
+    res.json({ok:true});
+  }catch(e){next(e)}
+});
+app.get('/api/explore/:id/comments',auth,freelancerOnly,async(req:Authed,res,next)=>{
+  try{
+    const postRef=db.collection('explorePosts').doc(String(req.params.id));
+    if(!(await postRef.get()).exists)throw fail('NOT_FOUND','Explore post not found.',404);
+    const snap=await postRef.collection('comments').orderBy('createdAt','asc').get();
+    res.json({comments:snap.docs.map(doc=>{
+      const data=doc.data();
+      return{
+        id:doc.id,
+        text:String(data.text||''),
+        authorFirstName:String(data.authorFirstName||'Freelancer'),
+        createdAt:timestampToIso(data.createdAt),
+        isMine:data.authorUid===req.uid
+      };
+    })});
+  }catch(e){next(e)}
+});
+app.post('/api/explore/:id/comments',auth,freelancerOnly,async(req:Authed,res,next)=>{
+  try{
+    const input=exploreCommentSchema.parse(req.body);
+    const postRef=db.collection('explorePosts').doc(String(req.params.id));
+    if(!(await postRef.get()).exists)throw fail('NOT_FOUND','Explore post not found.',404);
+    const ref=await postRef.collection('comments').add({
+      text:input.text,
+      authorUid:req.uid,
+      authorFirstName:req.authorFirstName||'Freelancer',
+      createdAt:FieldValue.serverTimestamp()
+    });
+    await postRef.update({commentCount:FieldValue.increment(1)});
+    res.status(201).json({id:ref.id});
+  }catch(e){next(e)}
+});
+app.delete('/api/explore/:id/comments/:commentId',auth,freelancerOnly,async(req:Authed,res,next)=>{
+  try{
+    const postRef=db.collection('explorePosts').doc(String(req.params.id));
+    const commentRef=postRef.collection('comments').doc(String(req.params.commentId));
+    await db.runTransaction(async transaction=>{
+      const post=await transaction.get(postRef);
+      const comment=await transaction.get(commentRef);
+      if(!post.exists)throw fail('NOT_FOUND','Explore post not found.',404);
+      if(!comment.exists)throw fail('NOT_FOUND','Comment not found.',404);
+      if(comment.data()?.authorUid!==req.uid)throw fail('FORBIDDEN','You can only delete your own comment.',403);
+      transaction.delete(commentRef);
+      transaction.update(postRef,{commentCount:FieldValue.increment(-1)});
+    });
+    res.json({ok:true});
   }catch(e){next(e)}
 });
 
@@ -751,4 +641,3 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 
 export {app as expressApp};
 export const api = onRequest({region:'us-central1',secrets:[googleAiStudioApiKey]}, app);
->>>>>>> 8a7fbeb46c3b934229bef0fe55fd3850717c9f3e
