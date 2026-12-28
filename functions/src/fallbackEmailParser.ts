@@ -38,7 +38,7 @@ function getRequirements(content:string):string[]{
  return requirements.slice(0,8);
 }
 
-export function parseFallbackEmail(content:string,fileName?:string):ModelEmailResult{
+function parseFallbackEmailSingle(content:string,fileName?:string):ModelEmailResult{
  const clientName=getClientName(content);
  const clientEmail=content.match(emailPattern)?.[0]||'';
  const company=cleanup(content.match(/\b(?:we are|we're|i work at|i'm with|from|at)\s+([A-Z][\w&'.-]*(?:\s+[A-Z][\w&'.-]*){0,3})/i)?.[1]||'');
@@ -74,4 +74,34 @@ export function parseFallbackEmail(content:string,fileName?:string):ModelEmailRe
  if(requirements.length)extractedData.Requirements=requirements.join(', ');
  const filled=Object.keys(extractedData).length;
  return{clientName,clientEmail,company,projectName,category,objective,targetAudience,budget,timeline,deliverables,requirements,extractedData,missingInformation,confidence:Math.min(90,Math.round(filled/11*100)),questions};
+}
+
+export function parseFallbackEmail(content:string,fileName?:string):ModelEmailResult{
+ const base=parseFallbackEmailSingle(content,fileName);
+ const heading=/^\s*(?:project|initiative|workstream)\s*(?:(?:#?\d+|one|two|three|[A-Z])\s*)?[:–—-]\s*(.+?)\s*$/gim;
+ const matches=[...content.matchAll(heading)];
+ if(matches.length<2)return base;
+ const projects=matches.map((match,index)=>{
+  const start=(match.index??0)+match[0].length;
+  const end=index+1<matches.length?matches[index+1].index??content.length:content.length;
+  const section=content.slice(start,end).trim();
+  const name=cleanup(match[1]||'');
+  const parsed=parseFallbackEmailSingle(`${match[0]}\n${section}`,fileName);
+  const projectName=name||parsed.projectName;
+  return{
+   projectName,
+   category:parsed.category,
+   objective:parsed.objective,
+   targetAudience:parsed.targetAudience,
+   budget:parsed.budget,
+   timeline:parsed.timeline,
+   deliverables:parsed.deliverables,
+   requirements:parsed.requirements,
+   extractedData:{...parsed.extractedData,Project:projectName},
+   missingInformation:parsed.missingInformation,
+   confidence:parsed.confidence,
+   questions:parsed.questions
+  };
+ });
+ return{...base,projects};
 }

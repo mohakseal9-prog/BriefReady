@@ -16,4 +16,11 @@ describe('fallback email parser',()=>{
   expect(result.timeline).toMatch(/6 weeks/i);
   expect(result.questions.some(item=>/deliver|timeline|deadline/i.test(item.question))).toBe(false);
  });
+
+ it('keeps explicitly separated project sections and their deliverables separate',()=>{
+  const result=parseFallbackEmail('Project 1: Website refresh\nDeliverables: home page, contact page.\n\nProject 2: Brand identity\nDeliverables: logo, brand guide.');
+  expect(result.projects?.map(project=>project.projectName)).toEqual(['Website refresh','Brand identity']);
+  expect(result.projects?.[0].deliverables).toEqual(['home page','contact page']);
+  expect(result.projects?.[1].deliverables).toEqual(['logo','brand guide']);
+ });
 });

@@ -17,28 +17,35 @@ export interface ModelEmailResult {
   missingInformation: string[];
   confidence: number;
   questions: Array<{priority: 'P0' | 'P1' | 'P2'; question: string; reason: string}>;
+  projects?: ModelProjectResult[];
 }
 
-export const modelResultSchema = z.object({
-  clientName: z.string().default(''),
-  clientEmail: z.string().default(''),
-  company: z.string().default(''),
-  projectName: z.string().default(''),
-  category: z.string().default(''),
-  objective: z.string().default(''),
-  targetAudience: z.string().default(''),
-  budget: z.string().default(''),
-  timeline: z.string().default(''),
-  deliverables: z.array(z.string()).default([]),
-  requirements: z.array(z.string()).default([]),
-  extractedData: z.record(z.string()).default({}),
-  missingInformation: z.array(z.string()).default([]),
-  confidence: z.number().min(0).max(100).default(0),
-  questions: z.array(z.object({
-    priority: z.enum(['P0', 'P1', 'P2']),
-    question: z.string(),
-    reason: z.string()
-  })).default([])
+export interface ModelProjectResult {
+  projectName: string;
+  category: string;
+  objective: string;
+  targetAudience: string;
+  budget: string;
+  timeline: string;
+  deliverables: string[];
+  requirements: string[];
+  extractedData: Record<string, string>;
+  missingInformation: string[];
+  confidence: number;
+  questions: Array<{priority: 'P0' | 'P1' | 'P2'; question: string; reason: string}>;
+}
+
+const questionSchema=z.object({priority:z.enum(['P0','P1','P2']),question:z.string(),reason:z.string()});
+const projectResultSchema=z.object({
+  projectName:z.string().default(''),category:z.string().default(''),objective:z.string().default(''),
+  targetAudience:z.string().default(''),budget:z.string().default(''),timeline:z.string().default(''),
+  deliverables:z.array(z.string()).default([]),requirements:z.array(z.string()).default([]),
+  extractedData:z.record(z.string()).default({}),missingInformation:z.array(z.string()).default([]),
+  confidence:z.number().min(0).max(100).default(0),questions:z.array(questionSchema).default([])
+});
+export const modelResultSchema=projectResultSchema.extend({
+  clientName:z.string().default(''),clientEmail:z.string().default(''),company:z.string().default(''),
+  projects:z.array(projectResultSchema).optional()
 });
 
 export function parseModelResult(value: unknown): ModelEmailResult | null {
@@ -52,7 +59,8 @@ export function parseModelResult(value: unknown): ModelEmailResult | null {
 export function normalizeModelAnalysis(
   model: ModelEmailResult,
   sourceText: string,
-  fileName?: string
+  fileName?: string,
+  options:{projectScoped?:boolean;parserSource?:'google-ai-studio'|'fallback'}={}
 ): {
   clientName: string;
   clientEmail: string;
@@ -76,16 +84,16 @@ export function normalizeModelAnalysis(
   const clientName=model.clientName.trim()||fallback.clientName;
   const clientEmail = emailsInText.includes(model.clientEmail) ? model.clientEmail : fallback.clientEmail;
   const company=model.company.trim()||fallback.company;
-  const projectName=model.projectName.trim()||fallback.projectName;
-  const category=model.category.trim()||fallback.category;
-  const objective=model.objective.trim()||fallback.objective;
+  const projectName=model.projectName.trim()||(options.projectScoped?'':fallback.projectName);
+  const category=model.category.trim()||(options.projectScoped?'':fallback.category);
+  const objective=model.objective.trim()||(options.projectScoped?'':fallback.objective);
 
   const deliverables = model.deliverables?.length ? model.deliverables : [];
   const requirements = model.requirements?.length ? model.requirements : [];
-  const targetAudience = model.targetAudience?.trim() || fallback.targetAudience;
-  const budget = model.budget?.trim() || fallback.budget;
-  const timeline = model.timeline?.trim() || fallback.timeline;
-  const normalizedDeliverables=deliverables.length?deliverables:fallback.deliverables;
+  const targetAudience = model.targetAudience?.trim() || (options.projectScoped?'':fallback.targetAudience);
+  const budget = model.budget?.trim() || (options.projectScoped?'':fallback.budget);
+  const timeline = model.timeline?.trim() || (options.projectScoped?'':fallback.timeline);
+  const normalizedDeliverables=deliverables.length?deliverables:(options.projectScoped?[]:fallback.deliverables);
 
   const missingInfo = [...new Set([
     ...(!clientName ? ['Client Name'] : []),
@@ -149,7 +157,7 @@ export function normalizeModelAnalysis(
     missingInformation: missingInfo,
     confidence: typeof model.confidence === 'number' ? model.confidence : 0,
     questions: combinedQuestions,
-    parserSource: 'google-ai-studio'
+    parserSource: options.parserSource||'google-ai-studio'
   };
 }
 

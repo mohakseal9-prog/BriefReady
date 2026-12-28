@@ -33,6 +33,10 @@ function fieldStatus(label:string,value:string,missing:string[]):'Confirmed'|'Un
 
 export function SideBySideReviewPage(){
  const navigate=useNavigate();
+ const parsedProjects=useMemo(()=>{
+  try{return JSON.parse(sessionStorage.getItem('briefready.parsedProjects')||'[]') as Array<{id:string;title:string}>}
+  catch{return[]}
+ },[]);
  const parsed=useMemo(()=>{
   try{return JSON.parse(sessionStorage.getItem('briefready.result')||'null') as ParsedResult|null}
   catch{return null}
@@ -77,6 +81,7 @@ export function SideBySideReviewPage(){
 
  return <div className="mx-auto max-w-6xl">
   <button type="button" onClick={()=>navigate('/')} className="mb-5 text-xs font-semibold text-muted hover:text-navy">← All requests</button>
+  {parsedProjects.length>1&&<Card className="mb-5 border-teal/30 bg-teal/5 p-4"><p className="text-sm font-semibold text-navy">We found {parsedProjects.length} separate projects and created a separate brief for each.</p><ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted">{parsedProjects.map(project=><li key={project.id}>{project.title}</li>)}</ul><button type="button" onClick={()=>navigate('/brief')} className="mt-3 text-xs font-semibold text-tealink underline underline-offset-2">View all separate briefs</button></Card>}
   <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
    <div>
     <p className="mb-2 text-[10px] font-bold uppercase tracking-[.15em] text-tealink">EMAIL REVIEW / {request.id}</p>

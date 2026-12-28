@@ -583,45 +583,30 @@ app.post('/api/parseEmail', auth, freelancerOnly, async (req: Authed, res: Respo
     const ip=String(req.headers['x-forwarded-for']||req.ip||'unknown').split(',')[0].trim();
     if(!parseEmailLimiter.check(ip))throw fail('RATE_LIMITED','Too many parsing requests. Try again shortly.',429);
     const input = z.object({content: z.string().trim().min(1).max(20_000), fileName: z.string().max(255).optional()}).parse(req.body);
-    const {analysis,parserSource}=await parseEmailWithFallback(input.content,input.fileName,readGoogleAiStudioApiKey());
+    const {analysis,projects,projectSources,parserSource}=await parseEmailWithFallback(input.content,input.fileName,readGoogleAiStudioApiKey());
     // Parsing is stateless: it should work even before Firebase Admin is configured.
-    const id=`BR-${randomInt(100_000_000,1_000_000_000)}`;
-    const key = generateCode();
-
-    const parsed = {
-      request: {
-        id,
-        clientName: analysis.clientName,
-        clientEmail: analysis.clientEmail,
-        company: analysis.company,
-        projectName: analysis.projectName,
-        category: analysis.category,
-        status: 'Confirmed' as const,
-        createdAt: new Date().toISOString(),
-        budget: analysis.budget || undefined,
-        timeline: analysis.timeline || undefined,
-        objective: analysis.objective,
-        targetAudience: analysis.targetAudience || undefined,
-        deliverables: analysis.deliverables,
-        requirements: analysis.requirements,
-        originalEmail: input.content,
-        missingInformation: analysis.missingInformation
-      },
-      extractedData: analysis.extractedData,
-      missingInformation: analysis.missingInformation,
-      confidence: analysis.confidence,
-      parserSource
-    };
-
-    const questions = analysis.questions.map((q, i) => ({
-      id: `Q-${i+1}`,
-      priority: q.priority,
-      question: q.question,
-      reason: q.reason,
-      category: q.priority === 'P0' ? 'Critical' : q.priority === 'P1' ? 'Important' : 'Nice to have'
-    }));
-
-    res.json({ parsed, questions, key, id });
+    const results=(projects?.length?projects:[analysis]).map((project,projectIndex)=>{
+      const id=`BR-${randomInt(100_000_000,1_000_000_000)}`;
+      const key=generateCode();
+      const parsed={
+        request:{
+          id,clientName:project.clientName,clientEmail:project.clientEmail,company:project.company,
+          projectName:project.projectName,category:project.category,status:'Confirmed' as const,
+          createdAt:new Date().toISOString(),budget:project.budget||undefined,timeline:project.timeline||undefined,
+          objective:project.objective,targetAudience:project.targetAudience||undefined,
+          deliverables:project.deliverables,requirements:project.requirements,originalEmail:projectSources?.[projectIndex]||input.content,
+          missingInformation:project.missingInformation
+        },
+        extractedData:project.extractedData,missingInformation:project.missingInformation,
+        confidence:project.confidence,parserSource:project.parserSource||parserSource
+      };
+      const questions=project.questions.map((q,i)=>({
+        id:`Q-${i+1}`,priority:q.priority,question:q.question,reason:q.reason,
+        category:q.priority==='P0'?'Critical':q.priority==='P1'?'Important':'Nice to have'
+      }));
+      return{parsed,questions,key,id};
+    });
+    res.json({...results[0],projects:results});
   } catch (e) { next(e) }
 });
 
